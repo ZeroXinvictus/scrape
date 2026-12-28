@@ -8,7 +8,7 @@
   status: DITETAPKAN | BELUM_DITETAPKAN | UNAVAILABLE | ERROR. Captcha: Cloudflare Turnstile
   (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha v1.0.9/camoucat.
   IP di luar Indonesia / data center diblokir Cloudflare — script otomatis ambil proxy Indonesia dari proxyscrape
-  (wajib untuk situs ini), atau pakai BSU_PROXY / HTTPS_PROXY kalau user punya proxy sendiri.
+  (wajib untuk situs ini).
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node bsu.js [info] [outDir]           — scrape halaman BSU (program, besaran, syarat, langkah, FAQ, captcha)
@@ -142,12 +142,6 @@ async function proxyFirstSuccess(url, requestOpts = {}, timeoutMs = 12000) {
 }
 
 async function fetchPage(opts) {
-  const explicit = opts.proxy || process.env.BSU_PROXY || process.env.HTTPS_PROXY || process.env.HTTP_PROXY || '';
-  if (explicit) {
-    const res = await curlRequest(baseUrl + '/', { proxy: explicit, timeoutMs: 20000 });
-    if (res.status === 200 && !isCloudflareBlock(res)) return { html: res.text, proxy: explicit };
-    throw new Error(`GET ${baseUrl}/ via proxy ${explicit} HTTP ${res.status}`);
-  }
   try {
     const res = await directRequest(baseUrl + '/', { timeoutMs: 20000 });
     if (res.status === 200 && !isCloudflareBlock(res)) return { html: res.text, proxy: '' };
@@ -211,11 +205,11 @@ function parsePage(html) {
 }
 
 function loadZ2() {
-  const candidates = [process.env.Z2CAPTCHA_PATH, 'z2captcha', '/home/boxd/.config/opencode/z2captcha'].filter(Boolean);
+  const candidates = ['z2captcha', '/home/boxd/.config/opencode/z2captcha'];
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
-  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH');
+  throw new Error('z2captcha tidak ditemukan; install z2captcha / arahkan ke /home/boxd/.config/opencode/z2captcha');
 }
 
 async function solveTurnstile(sitekey) {
@@ -244,11 +238,6 @@ async function postCekNik(nik, token, opts, preferredProxy) {
   };
   const endpoint = baseUrl + '/api/cek-nik';
   const requestOpts = { method: 'POST', headers, body };
-  const proxy = preferredProxy || opts.proxy || '';
-  if (proxy) {
-    const res = await curlRequest(endpoint, { ...requestOpts, proxy, timeoutMs: 30000 });
-    if (!isCloudflareBlock(res)) return res;
-  }
   try {
     const res = await directRequest(endpoint, { ...requestOpts, timeoutMs: 30000 });
     if (!isCloudflareBlock(res)) return res;

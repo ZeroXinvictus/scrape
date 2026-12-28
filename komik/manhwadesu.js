@@ -110,11 +110,11 @@ function saveClearance(data) {
 }
 
 function loadZ2() {
-  const candidates = [process.env.Z2CAPTCHA_PATH, 'z2captcha', '/home/boxd/.config/opencode/z2captcha'].filter(Boolean);
+  const candidates = ['z2captcha', '/home/boxd/.config/opencode/z2captcha'];
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
-  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH');
+  throw new Error('z2captcha tidak ditemukan; install z2captcha / arahkan ke /home/boxd/.config/opencode/z2captcha');
 }
 
 function isChallenge(status, body) {

@@ -96,7 +96,7 @@ function runCurl(args, timeout) {
 }
 
 function loadZ2() {
-  const candidates = [process.env.Z2CAPTCHA_PATH, 'z2captcha', '/home/boxd/.config/opencode/z2captcha'].filter(Boolean);
+  const candidates = ['z2captcha', '/home/boxd/.config/opencode/z2captcha'];
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
@@ -216,7 +216,7 @@ function readJar(file) {
 
 async function fetchPageWithBrowser(pageUrl, opts) {
   const z2 = loadZ2();
-  if (!z2 || !z2.browser) throw new Error('halaman kena challenge dan z2captcha tidak ditemukan; set Z2CAPTCHA_PATH');
+  if (!z2 || !z2.browser) throw new Error('halaman kena challenge dan z2captcha tidak ditemukan; install z2captcha / arahkan ke /home/boxd/.config/opencode/z2captcha');
   const page = await z2.browser.openPage({
     url: pageUrl,
     headless: true,
@@ -272,7 +272,7 @@ async function fetchPageWithBrowser(pageUrl, opts) {
 async function fetchApiDetail(videoId, cookies, opts) {
   const z2 = loadZ2();
   if (!z2 || !z2.sign || typeof z2.sign.signWeb !== 'function') {
-    throw new Error('z2captcha.sign.signWeb tidak tersedia; set Z2CAPTCHA_PATH');
+    throw new Error('z2captcha.sign.signWeb tidak tersedia; install z2captcha / arahkan ke /home/boxd/.config/opencode/z2captcha');
   }
   const ua = defaultUserAgent;
   const cmap = Object.fromEntries((cookies || []).map((c) => [c.name, c.value]));
