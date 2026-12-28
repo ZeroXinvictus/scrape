@@ -58,8 +58,9 @@ Kategori dibuat hanya kalau ada isinya.
   `video.downloadAddr`, audio dari `music.playUrl`. Kalau halaman kena challenge, fallback ke z2captcha
   (`browser.openPage` headless); API detail `GET /api/item/detail` bisa dipaksa `--api` dengan signature
   `z2captcha.sign.signWeb` (X-Dynosaur/X-Gnarly/X-Bogus) — kalau body kosong, fallback halaman.
-  Post foto/slideshow (`/photo/<id>`) dirender JS → diambil via browser z2captcha lalu gambar di-parse dari slide
-  `photomode-image`. `link` mengecek URL via HEAD + `cookieHeader` (verified); URL media butuh cookie + Referer.
+  Post foto/slideshow (`/photo/<id>` atau URL `/video/<id>` yang ternyata `imagePost`) dirender JS → diambil via
+  browser z2captcha; response `/api/item/detail` yang di-sign JS halaman ditangkap untuk metadata (stats, music,
+  author) + `imagePost.images[].imageURL.urlList`, fallback parse slide `photomode-image`. `link` mengecek URL via HEAD + `cookieHeader` (verified); URL media butuh cookie + Referer.
   `download` menyimpan video (mp4, kualitas terbaik / `--quality <p>`), audio (`--audio`, m4a), atau semua foto
   slideshow (jpg bernomor, 6 paralel) ke `--out` (default `tiktok-out`).
   Mode: `info`, `formats`, `link`, `download` (`--quality best|<p>`, `--index <n>`, `--audio`, `--out <dir>`,

@@ -211,7 +211,23 @@ async function fetchPageWithBrowser(pageUrl, opts) {
     ...(opts.proxy ? { proxy: opts.proxy } : {}),
   });
   try {
+    let apiItem = null;
+    page.on('response', async (res) => {
+      try {
+        if (!/\/api\/item\/detail/.test(res.url())) return;
+        const text = await res.text();
+        if (!text || text.length < 20) return;
+        const j = JSON.parse(text);
+        const it = j?.itemInfo?.itemStruct;
+        if (it && !apiItem) apiItem = it;
+      } catch {}
+    });
     await page.waitForTimeout(3500).catch(() => {});
+    // reload sekali supaya response /api/item/detail (yang di-sign JS halaman) ikut tertangkap.
+    if (!apiItem) {
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+      await page.waitForTimeout(3500).catch(() => {});
+    }
     const html = await page.content();
     const cookies = await page.context().cookies().catch(() => []);
     let dom = null;
@@ -234,7 +250,7 @@ async function fetchPageWithBrowser(pageUrl, opts) {
         };
       });
     } catch {}
-    return { html, cookies, dom };
+    return { html, cookies, dom, apiItem };
   } finally {
     try { if (typeof z2.closeBrowsers === 'function') await z2.closeBrowsers(); } catch {}
   }
@@ -285,6 +301,31 @@ async function fetchApiDetail(videoId, cookies, opts) {
     statusMsg: data?.statusMessage || data?.statusMsg || null,
     item: data?.itemInfo?.itemStruct || null,
     signed: { hasDynosaur: Boolean(signed.dynosaur), hasGnarly: Boolean(signed.gnarly), hasXbogus: Boolean(signed.xbogus) },
+  };
+}
+
+function photoFromItem(item, videoId, pageUrl) {
+  const ip = item?.imagePost;
+  if (!ip || !Array.isArray(ip.images) || !ip.images.length) return null;
+  const images = [];
+  for (const [i, im] of ip.images.entries()) {
+    const urls = im?.imageURL?.urlList || [];
+    const url = urls[0];
+    if (!url) continue;
+    images.push({ index: i, url, width: im.imageWidth || null, height: im.imageHeight || null });
+  }
+  if (!images.length) return null;
+  const a = item.author || {};
+  return {
+    kind: 'photo',
+    id: item.id || videoId,
+    url: pageUrl,
+    title: (item.desc || '').split('\n')[0].slice(0, 150) || null,
+    desc: item.desc || '',
+    author: { uniqueId: a.uniqueId || null, nickname: a.nickname || null, verified: Boolean(a.verified) },
+    stats: item.stats || null,
+    music: item.music ? { title: item.music.title || null, author: item.music.authorName || null, playUrl: item.music.playUrl || null } : null,
+    images,
   };
 }
 
@@ -359,6 +400,7 @@ async function loadVideo(input, opts) {
   let cookies = page.cookies;
   let source = 'page';
   let dom = null;
+  let apiItemSolved = null;
 
   const photoInHtml = kind === 'photo' && /(?:photomode-image|i-photomode)/.test(html);
 
@@ -369,6 +411,7 @@ async function loadVideo(input, opts) {
     html = solved.html;
     cookies = solved.cookies;
     dom = solved.dom;
+    apiItemSolved = solved.apiItem || null;
     source = 'page:browser';
   } else if (isChallenge(html) || opts.solve) {
     notes.push('halaman kena challenge / --solve: pakai browser z2captcha');
@@ -376,13 +419,22 @@ async function loadVideo(input, opts) {
     html = solved.html;
     cookies = solved.cookies;
     dom = solved.dom;
+    apiItemSolved = solved.apiItem || null;
     source = 'page:browser';
   }
 
   if (kind === 'photo') {
-    const fromDom = dom ? photoFromDom(dom, videoId, pageUrl) : null;
-    const fromHtml = photoInHtml || /photomode-image/.test(html) ? photoFromHtml(html, videoId, pageUrl) : null;
-    const photo = (fromDom && fromDom.images.length >= (fromHtml?.images.length || 0)) ? fromDom : fromHtml;
+    let apiItem = dom?.apiItem || apiItemSolved || null;
+    let photo = null;
+    if (apiItem) {
+      photo = photoFromItem(apiItem, videoId, pageUrl);
+      if (photo) source = source + '+api';
+    }
+    if (!photo) {
+      const fromDom = dom ? photoFromDom(dom, videoId, pageUrl) : null;
+      const fromHtml = photoInHtml || /photomode-image/.test(html) ? photoFromHtml(html, videoId, pageUrl) : null;
+      photo = (fromDom && fromDom.images.length >= (fromHtml?.images.length || 0)) ? fromDom : fromHtml;
+    }
     if (!photo || !photo.images.length) {
       throw new Error(`foto TikTok tidak ditemukan (${videoId})`);
     }
@@ -390,7 +442,7 @@ async function loadVideo(input, opts) {
       opts.cookieCtx.jarWarmed = true;
       opts.cookieCtx.cookieHeader = cookieHeaderFromJar(cookieJarPath()) || null;
     }
-    return { videoId, pageUrl, kind: 'photo', photo, item: null, cookies, source, notes };
+    return { videoId, pageUrl, kind: 'photo', photo, item: apiItem || null, cookies, source, notes };
   }
 
   let universal = extractUniversal(html);
@@ -435,6 +487,18 @@ async function loadVideo(input, opts) {
       throw new Error(`video TikTok tidak ada / dihapus (${videoId})${parsed.statusMsg ? `: ${parsed.statusMsg}` : ''}`);
     }
     throw new Error(`data video TikTok tidak ditemukan (${videoId})${parsed.statusMsg ? `: ${parsed.statusMsg}` : ''}`);
+  }
+
+  // Post foto bisa datang lewat URL /video/<id> (link dari feed/tag) — imagePost lebih banyak dari video kosong → jalur foto.
+  if (parsed.item.imagePost && Array.isArray(parsed.item.imagePost.images) && parsed.item.imagePost.images.length) {
+    const photo = photoFromItem(parsed.item, videoId, pageUrl);
+    if (photo && photo.images.length) {
+      if (opts.cookieCtx) {
+        opts.cookieCtx.jarWarmed = true;
+        opts.cookieCtx.cookieHeader = cookieHeaderFromJar(cookieJarPath()) || null;
+      }
+      return { videoId, pageUrl, kind: 'photo', photo, item: parsed.item, cookies, source, notes };
+    }
   }
 
   if (opts.cookieCtx) {
@@ -644,13 +708,16 @@ async function main() {
       const p = loaded.photo;
       const m = p.title ? p.title.match(/^(.*\S)\s+on TikTok$/) : null;
       const authorId = (() => { const x = p.url.match(/tiktok\.com\/@([^/]+)\/(?:photo|video)/); return x ? x[1] : null; })();
+      const ap = p.author || { uniqueId: authorId || null, nickname: m ? m[1] : null };
       console.log(JSON.stringify({
         ok: true, author, mode: 'info', kind: 'photo', source: loaded.source, url: p.url,
         ...(loaded.notes.length ? { notes: loaded.notes } : {}),
         id: p.id,
         title: p.desc ? p.desc.split('\n')[0].slice(0, 150) : (m ? m[1] : p.id),
         desc: p.desc || '',
-        authorProfile: { uniqueId: authorId || null, nickname: m ? m[1] : null },
+        authorProfile: { uniqueId: ap.uniqueId || null, nickname: ap.nickname || (m ? m[1] : null), verified: ap.verified ?? null },
+        ...(p.stats ? { stats: p.stats } : {}),
+        ...(p.music ? { music: p.music } : {}),
         imageCount: p.images.length,
         images: p.images,
       }, null, 2));
