@@ -24,7 +24,7 @@ Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `bypass/lor
   Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
 - `bypass/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
   Gate: Cloudflare + Turnstile (`sitekey 0x4AAAAAAGrI6EcSRGDDneY_`, token via
-  `z2captcha`/camoucat atau `--token`), proxy Indonesia otomatis dari proxyscrape
+  `z2captcha` v1.0.9/camoucat atau `--token`), proxy Indonesia otomatis dari proxyscrape
   saat IP diblokir (`--proxy` / `BSU_PROXY` untuk proxy sendiri).
   Endpoint: `POST /api/cek-nik` JSON `{ nik, captcha_token }` → `{ status, message }`
   (`DITETAPKAN` | `BELUM_DITETAPKAN` | `UNAVAILABLE` | `ERROR`).

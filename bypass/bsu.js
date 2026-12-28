@@ -6,7 +6,7 @@
 ✦ 𝗡𝗼𝘁𝗲 : situs Kemnaker di belakang Cloudflare (IP data center kena 403 "Sorry, you have been blocked").
   Form Cek NIK: POST /api/cek-nik JSON {nik, captcha_token} → {status, message};
   status: DITETAPKAN | BELUM_DITETAPKAN | UNAVAILABLE | ERROR. Captcha: Cloudflare Turnstile
-  (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha/camoucat;
+  (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha v1.0.9/camoucat;
   proxy Indonesia dipakai otomatis dari proxyscrape saat IP diblokir (atau --proxy / BSU_PROXY).
 
 *𝗙𝗶𝘁𝘂𝗿 :*
