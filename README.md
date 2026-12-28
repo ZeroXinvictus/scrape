@@ -2,7 +2,8 @@
 
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
-`bypass/bsu.js` yang memakai `z2captcha` (camoucat) untuk Turnstile.
+`bypass/bsu.js` yang memakai `z2captcha` (camoucat) untuk Turnstile, dan
+`media/manhwadesu.js` yang memakai `z2captcha` untuk clearance Cloudflare UAM.
 
 ## Kategori
 
@@ -39,6 +40,14 @@ Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `bypass/lor
   yang diambil via `POST /wp-admin/admin-ajax.php`
   `action=muvipro_player_content&tab=pN&post_id=<id>` → iframe embed.
   Mode: `home`, `search`, `category`, `detail`.
+- `media/manhwadesu.js` — manhwadesu.email (komik/manhwa 18+, WordPress tema mdreader).
+  Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam, di-cache di
+  `<tmp>/manhwadesu-clearance.json` ±20 menit; bisa `--cookie "<cf_clearance=...>"`
+  + `--user-agent`). Listing HTML: `/` (`/page/<n>/`), `/?s=<q>` (`/search/<q>/page/<n>/`),
+  `/genres/<slug>/page/<n>/`, `/komik/?page=<n>&type=<t>&order=<o>` atau `/komik/page/<n>/`.
+  Detail `/komik/<slug>/`: metadata, genre, sinopsis, semua chapter (`#chapterlist`), related.
+  Chapter `/komik/<slug>-chapter-<n>/`: URL gambar dari `<script id="md-reader-json">`
+  → `sources[].images` (cdn.gilakomik.id). Mode: `home`, `search`, `genre`, `list`, `detail`, `chapter`.
 
 ### tools
 
@@ -58,6 +67,13 @@ node media/layarkaca21.js home
 node media/layarkaca21.js search samawa 1
 node media/layarkaca21.js category movies 2
 node media/layarkaca21.js detail samawa-2025
+
+node media/manhwadesu.js home
+node media/manhwadesu.js search love 1
+node media/manhwadesu.js genre adult 2
+node media/manhwadesu.js list 2 --type manhwa --order popular
+node media/manhwadesu.js detail love-quest
+node media/manhwadesu.js chapter love-quest-chapter-46
 
 node tools/codeku.js https://codeku.zarofficial.me codeku-out
 
