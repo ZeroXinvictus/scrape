@@ -1,49 +1,58 @@
 # scrape
 
-Scraper per kategori (satu folder per situs target) + hasil scrape-nya.
-Sumber ditulis dan diuji live bersama zeprhxsync.
-
-## Struktur
-
-```
-<domain-target>/
-  <nama>-scrape.js   — CLI scraper (CommonJS, tanpa dependensi npm)
-  out/                 — hasil scrape terakhir (JSON + file mentah)
-```
-
-Setiap scrape baru masuk ke folder domainnya. Nama folder = hostname target
-tanpa skema, contoh `lore.kernel.org`, `codeku.zarofficial.me`.
+Kumpulan scraper CLI (Node 18+, CommonJS, tanpa dependensi npm) + hasil scrape,
+dikelompokkan per kategori. Ditulis dan diuji live bersama zeprhxsync.
 
 ## Kategori
 
-| Folder | Target | Gate / catatan | Hasil |
-|---|---|---|---|
-| `lore.kernel.org/` | `https://lore.kernel.org` | Anubis v1.28.2 PoW (`hashx` wasm, difficulty 20), diselesaikan in-process via `WebAssembly` | `out/inboxes.json` (367 inbox), `out/lkml.atom` + `out/lkml.json` (25 entri), `out/search-lkml-hashx.*` (7 hasil), `out/lkml-<message-id>.eml/.json` |
-| `codeku.zarofficial.me/` | `https://codeku.zarofficial.me` | public, tanpa auth; `GET /api/snippets` | `out/index.json`, `out/<id>.js/.json/.md` |
+| Kategori | Isi |
+|---|---|
+| `bypass/` | Target dengan gate anti-bot/captcha/proof-of-work (Anubis, Cloudflare, Turnstile, HPKE captcha, dll) |
+| `media/` | Media — gambar, audio, video, file, downloader |
+| `tools/` | Platform developer/tool — snippet kode, API publik, utilitas |
+
+Struktur: `<kategori>/<domain-target>/<nama>-scrape.js` + `out/` (hasil scrape terakhir).
+
+## Isi
+
+### bypass
+
+- `bypass/lore.kernel.org/lore-scrape.js` — lore.kernel.org (public-inbox v2).
+  Gate: Anubis v1.28.2 proof-of-work `hashx` wasm (difficulty 20), diselesaikan
+  in-process via `WebAssembly` lalu submit `/.within.website/x/cmd/anubis/api/pass-challenge`.
+  Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
+  Hasil di `out/`: `inboxes.json` (367 inbox), `lkml.atom` + `lkml.json` (25 entri),
+  `search-lkml-hashx.atom` + `.json` (7 hasil), `lkml-<message-id>.eml/.json`.
+
+### tools
+
+- `tools/codeku.zarofficial.me/codeku-scrape.js` — CodeShare codeku.zarofficial.me.
+  API publik tanpa auth: `GET /api/snippets`. Menyimpan tiap snippet sebagai
+  `<slug>.<ext>`, `<slug>.md`, `<slug>.json` + `index.json`.
+  Hasil di `out/`: `9ji48ab9.js/.json/.md`, `index.json`.
+
+### media
+
+- (kosong) — taruh scraper media di `media/<domain-target>/`.
 
 ## Cara pakai
 
-lore.kernel.org:
-
 ```bash
-node lore.kernel.org/lore-scrape.js inboxes lore.kernel.org/out
-node lore.kernel.org/lore-scrape.js inbox lkml lore.kernel.org/out
-node lore.kernel.org/lore-scrape.js search lkml hashx lore.kernel.org/out
-node lore.kernel.org/lore-scrape.js raw lkml "<message-id>" lore.kernel.org/out
-```
+node bypass/lore.kernel.org/lore-scrape.js inboxes bypass/lore.kernel.org/out
+node bypass/lore.kernel.org/lore-scrape.js inbox lkml bypass/lore.kernel.org/out
+node bypass/lore.kernel.org/lore-scrape.js search lkml hashx bypass/lore.kernel.org/out
+node bypass/lore.kernel.org/lore-scrape.js raw lkml "<message-id>" bypass/lore.kernel.org/out
 
-codeku.zarofficial.me:
-
-```bash
-node codeku.zarofficial.me/codeku-scrape.js https://codeku.zarofficial.me codeku.zarofficial.me/out
+node tools/codeku.zarofficial.me/codeku-scrape.js https://codeku.zarofficial.me tools/codeku.zarofficial.me/out
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
 error berbentuk `{ "ok": false, "error": "..." }` dengan exit code 1.
 
-## Menambah kategori
+## Menambah scrape
 
-1. Buat folder dengan nama hostname target, contoh `example.com/`.
-2. Simpan scraper di `example.com/<nama>-scrape.js`.
-3. Jalankan dengan output ke `example.com/out/`.
-4. Tambahkan satu baris di tabel Kategori di atas.
+1. Tentukan kategorinya: `bypass/`, `media/`, atau `tools/`.
+2. Buat folder `<kategori>/<domain-target>/`.
+3. Simpan scraper di `<kategori>/<domain-target>/<nama>-scrape.js`.
+4. Jalankan dengan output ke `<kategori>/<domain-target>/out/`.
+5. Tambahkan satu baris di bagian Isi di atas.
