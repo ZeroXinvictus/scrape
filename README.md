@@ -76,8 +76,8 @@ Kategori dibuat hanya kalau ada isinya.
 
 - `check/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
   Gate: Cloudflare + Turnstile (`sitekey 0x4AAAAAAGrI6EcSRGDDneY_`, token via
-  `z2captcha` v1.0.9/camoucat). IP yang diblokir Cloudflare: set `BSU_PROXY` / `HTTPS_PROXY` / `HTTP_PROXY`
-  sendiri kalau ada; tidak ada proxy otomatis.
+  `z2captcha` v1.0.9/camoucat). Situs cuma bisa dari Indonesia — IP luar negeri/data center diblokir Cloudflare,
+  script otomatis ambil proxy Indonesia dari proxyscrape (atau `BSU_PROXY` / `HTTPS_PROXY` kalau user punya sendiri).
   Endpoint: `POST /api/cek-nik` JSON `{ nik, captcha_token }` → `{ status, message }`
   (`DITETAPKAN` | `BELUM_DITETAPKAN` | `UNAVAILABLE` | `ERROR`).
   Mode: `info`, `cek <nik>`.
