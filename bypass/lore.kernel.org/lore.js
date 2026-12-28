@@ -1,5 +1,5 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : lore-scrape.js — scraper lore.kernel.org (daftar inbox, feed Atom, pencarian, email mentah)
+▸ 𝗡𝗮𝗺𝗲 : lore.js — scraper lore.kernel.org (daftar inbox, feed Atom, pencarian, email mentah)
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 𝗡𝗮𝗺𝗲 : lore.kernel.org
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://lore.kernel.org/
@@ -10,11 +10,11 @@
   GET /<inbox>/new.atom (feed), GET /<inbox>/?q=<query>&x=A (search), GET /<inbox>/<message-id>/raw (email).
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- node lore-scrape.js inboxes [outDir]                   — daftar semua inbox (semua halaman)
-- node lore-scrape.js inbox <inbox> [outDir]            — 25 post terbaru inbox (Atom)
-- node lore-scrape.js search <inbox> <query> [outDir]  — cari pesan di inbox (Atom)
-- node lore-scrape.js raw <inbox> <messageId> [outDir] — unduh email mentah (.eml + JSON header/body)
-- node lore-scrape.js --help                            — bantuan
+- node lore.js inboxes [outDir]                   — daftar semua inbox (semua halaman)
+- node lore.js inbox <inbox> [outDir]            — 25 post terbaru inbox (Atom)
+- node lore.js search <inbox> <query> [outDir]  — cari pesan di inbox (Atom)
+- node lore.js raw <inbox> <messageId> [outDir] — unduh email mentah (.eml + JSON header/body)
+- node lore.js --help                            — bantuan
 - output JSON rapi
 **/
 'use strict';
@@ -312,20 +312,20 @@ async function main() {
     if (mode === '--help' || mode === '-h' || mode === 'help') {
       console.log(JSON.stringify({
         ok: true, author, site, usage: [
-          'node lore-scrape.js inboxes [outDir]',
-          'node lore-scrape.js inbox <inbox> [outDir]',
-          'node lore-scrape.js search <inbox> <query> [outDir]',
-          'node lore-scrape.js raw <inbox> <messageId> [outDir]',
-          'node lore-scrape.js --help',
+          'node lore.js inboxes [outDir]',
+          'node lore.js inbox <inbox> [outDir]',
+          'node lore.js search <inbox> <query> [outDir]',
+          'node lore.js raw <inbox> <messageId> [outDir]',
+          'node lore.js --help',
         ],
       }, null, 2));
       return;
     }
     const usage = {
-      inboxes: 'lore-scrape.js inboxes [outDir]',
-      inbox: 'lore-scrape.js inbox <inbox> [outDir]',
-      search: 'lore-scrape.js search <inbox> <query> [outDir]',
-      raw: 'lore-scrape.js raw <inbox> <messageId> [outDir]',
+      inboxes: 'lore.js inboxes [outDir]',
+      inbox: 'lore.js inbox <inbox> [outDir]',
+      search: 'lore.js search <inbox> <query> [outDir]',
+      raw: 'lore.js raw <inbox> <messageId> [outDir]',
     };
     if (!usage[mode]) throw new Error(`unknown mode: ${mode} (use inboxes | inbox | search | raw)`);
     const required = { inboxes: 0, inbox: 1, search: 2, raw: 2 }[mode];

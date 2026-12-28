@@ -1,5 +1,5 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : codeku-scrape.js — scraper CodeShare codeku.zarofficial.me (snippet kode, readme, metadata)
+▸ 𝗡𝗮𝗺𝗲 : codeku.js — scraper CodeShare codeku.zarofficial.me (snippet kode, readme, metadata)
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 𝗡𝗮𝗺𝗲 : codeku.zarofficial.me
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://codeku.zarofficial.me/
@@ -8,7 +8,7 @@
   <slug>.<ext>, <slug>.md, <slug>.json + index.json.
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- node codeku-scrape.js [baseUrl] [outDir]  — scrape semua snippet dan simpan ke outDir (default codeku-out)
+- node codeku.js [baseUrl] [outDir]  — scrape semua snippet dan simpan ke outDir (default codeku-out)
 - output JSON rapi
 **/
 'use strict';
