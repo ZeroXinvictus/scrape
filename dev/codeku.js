@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 
 const author = 'zeprhx';
-const defaultBase = 'https://codeku.zarofficial.me';
+const baseUrl = 'https://codeku.zarofficial.me';
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const extByLang = {
@@ -65,7 +65,7 @@ async function getJson(url, tries = 3) {
 }
 
 async function main() {
-  const base = (process.argv[2] || defaultBase).replace(/\/+$/, '');
+  const base = (process.argv[2] || baseUrl).replace(/\/+$/, '');
   const outDir = path.resolve(process.argv[3] || 'codeku-out');
 
   let listResp;
@@ -102,9 +102,9 @@ async function main() {
   }
 
   const indexPath = path.join(outDir, 'index.json');
-  fs.writeFileSync(indexPath, JSON.stringify({ site: base, count: index.length, snippets: index }, null, 2), 'utf8');
+  fs.writeFileSync(indexPath, JSON.stringify({ baseUrl: base, count: index.length, snippets: index }, null, 2), 'utf8');
 
-  console.log(JSON.stringify({ ok: true, author, site: base, outDir, index: indexPath, count: index.length, snippets: index }, null, 2));
+  console.log(JSON.stringify({ ok: true, author, baseUrl: base, outDir, index: indexPath, count: index.length, snippets: index }, null, 2));
 }
 
 main().catch((err) => fail(err.message));

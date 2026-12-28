@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 
 const author = 'zeprhx';
-const site = 'https://lore.kernel.org';
+const baseUrl = 'https://lore.kernel.org';
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const maxInboxPages = 50;
 
@@ -45,7 +45,7 @@ function safeName(s) {
 }
 
 class LoreClient {
-  constructor(base = site) {
+  constructor(base = baseUrl) {
     this.base = base.replace(/\/+$/, '');
     this.jar = new Map();
     this.challengesSolved = 0;
@@ -202,7 +202,7 @@ function parseInboxPage(html) {
       name: decodeEntities(m[4]).trim(),
       description: decodeEntities(m[5]).trim(),
       lastActivity: `${m[1]} ${m[2]}`,
-      url: `${site}/${slug}/`,
+      url: `${baseUrl}/${slug}/`,
     });
   }
   return items;
@@ -258,7 +258,7 @@ async function scrapeInboxes(client, outDir) {
   }
   const inboxes = [...seen.values()];
   const outFile = path.join(outDir, 'inboxes.json');
-  fs.writeFileSync(outFile, JSON.stringify({ site, count: inboxes.length, pages, inboxes }, null, 2), 'utf8');
+  fs.writeFileSync(outFile, JSON.stringify({ baseUrl, count: inboxes.length, pages, inboxes }, null, 2), 'utf8');
   return { files: { inboxes: outFile }, count: inboxes.length, pages: pages.length };
 }
 
@@ -270,7 +270,7 @@ async function scrapeInbox(client, inbox, outDir) {
   const atomFile = path.join(outDir, `${slug}.atom`);
   const jsonFile = path.join(outDir, `${slug}.json`);
   fs.writeFileSync(atomFile, res.text, 'utf8');
-  fs.writeFileSync(jsonFile, JSON.stringify({ site, inbox, feed: `${site}/${inbox}/new.atom`, count: entries.length, entries }, null, 2), 'utf8');
+  fs.writeFileSync(jsonFile, JSON.stringify({ baseUrl, inbox, feed: `${baseUrl}/${inbox}/new.atom`, count: entries.length, entries }, null, 2), 'utf8');
   return { files: { atom: atomFile, json: jsonFile }, count: entries.length, inbox };
 }
 
@@ -283,7 +283,7 @@ async function scrapeSearch(client, inbox, query, outDir) {
   const atomFile = path.join(outDir, `search-${slug}-${safeName(query)}.atom`);
   const jsonFile = path.join(outDir, `search-${slug}-${safeName(query)}.json`);
   fs.writeFileSync(atomFile, res.text, 'utf8');
-  fs.writeFileSync(jsonFile, JSON.stringify({ site, inbox, query, searchUrl: `${site}/${inbox}/?q=${encodeURIComponent(query)}&x=A`, count: entries.length, entries }, null, 2), 'utf8');
+  fs.writeFileSync(jsonFile, JSON.stringify({ baseUrl, inbox, query, searchUrl: `${baseUrl}/${inbox}/?q=${encodeURIComponent(query)}&x=A`, count: entries.length, entries }, null, 2), 'utf8');
   return { files: { atom: atomFile, json: jsonFile }, count: entries.length, inbox, query };
 }
 
@@ -296,7 +296,7 @@ async function scrapeRaw(client, inbox, messageId, outDir) {
   const emlFile = path.join(outDir, `${slug}-${mid}.eml`);
   const jsonFile = path.join(outDir, `${slug}-${mid}.json`);
   fs.writeFileSync(emlFile, res.text, 'utf8');
-  fs.writeFileSync(jsonFile, JSON.stringify({ site, inbox, messageId, url: res.url, ...parsed }, null, 2), 'utf8');
+  fs.writeFileSync(jsonFile, JSON.stringify({ baseUrl, inbox, messageId, url: res.url, ...parsed }, null, 2), 'utf8');
   return {
     files: { eml: emlFile, json: jsonFile },
     inbox, messageId, subject: parsed.subject, from: parsed.from, date: parsed.date,
@@ -307,11 +307,11 @@ async function scrapeRaw(client, inbox, messageId, outDir) {
 async function main() {
   const argv = process.argv.slice(2);
   const mode = argv[0] || 'inboxes';
-  const client = new LoreClient(site);
+  const client = new LoreClient(baseUrl);
   try {
     if (mode === '--help' || mode === '-h' || mode === 'help') {
       console.log(JSON.stringify({
-        ok: true, author, site, usage: [
+        ok: true, author, baseUrl, usage: [
           'node lore.js inboxes [outDir]',
           'node lore.js inbox <inbox> [outDir]',
           'node lore.js search <inbox> <query> [outDir]',
@@ -342,7 +342,7 @@ async function main() {
     } else {
       out = await scrapeRaw(client, argv[1], argv[2], outDir);
     }
-    console.log(JSON.stringify({ ok: true, author, site, mode, outDir, challengesSolved: client.challengesSolved, ...out }, null, 2));
+    console.log(JSON.stringify({ ok: true, author, baseUrl, mode, outDir, challengesSolved: client.challengesSolved, ...out }, null, 2));
   } catch (err) {
     fail(err.message);
   }
