@@ -1,7 +1,8 @@
 # scrape
 
-Kumpulan scraper CLI (Node 18+, CommonJS, tanpa dependensi npm),
-dikelompokkan per kategori. Ditulis dan diuji live bersama zeprhxsync.
+Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
+Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
+`bypass/bsu.js` yang memakai `z2captcha` (camoucat) untuk Turnstile.
 
 ## Kategori
 
@@ -21,6 +22,13 @@ Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `bypass/lor
   Gate: Anubis v1.28.2 proof-of-work `hashx` wasm (difficulty 20), diselesaikan
   in-process via `WebAssembly` lalu submit `/.within.website/x/cmd/anubis/api/pass-challenge`.
   Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
+- `bypass/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
+  Gate: Cloudflare + Turnstile (`sitekey 0x4AAAAAAGrI6EcSRGDDneY_`, token via
+  `z2captcha`/camoucat atau `--token`), proxy Indonesia otomatis dari proxyscrape
+  saat IP diblokir (`--proxy` / `BSU_PROXY` untuk proxy sendiri).
+  Endpoint: `POST /api/cek-nik` JSON `{ nik, captcha_token }` → `{ status, message }`
+  (`DITETAPKAN` | `BELUM_DITETAPKAN` | `UNAVAILABLE` | `ERROR`).
+  Mode: `info`, `cek <nik>`.
 
 ### media
 
@@ -41,6 +49,10 @@ node bypass/lore.js search lkml hashx lore-out
 node bypass/lore.js raw lkml "<message-id>" lore-out
 
 node tools/codeku.js https://codeku.zarofficial.me codeku-out
+
+node bypass/bsu.js info bsu-out
+node bypass/bsu.js cek 3201010101010001 bsu-out
+node bypass/bsu.js cek 3201010101010001 bsu-out --proxy http://ip:port
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
