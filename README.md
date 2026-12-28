@@ -11,7 +11,7 @@ Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 |---|---|
 | `film/` | Film — scraper situs film (LK21) |
 | `komik/` | Komik/manhwa — scraper situs baca online |
-| `downloader/` | Link downloader — scraper URL media siap pakai (YouTube, TikTok) |
+| `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `dev/` | Platform developer/tool — snippet kode, API publik |
@@ -52,14 +52,18 @@ Kategori dibuat hanya kalau ada isinya.
   langsung (`videoUrl`/`audioUrl`, kualitas >360p terpisah video+audio → `needsMerge: true`,
   gabung sendiri via ffmpeg `-c copy`; kualitas 360p muxed itag 18 satu URL).
   Mode: `info`, `formats`, `link` (`--quality best|<tinggi>`, `--audio`, `--itag <n>`).
-- `downloader/tiktok.js` — link video/audio TikTok tanpa unduh file.
-  Halaman video TikTok (`__UNIVERSAL_DATA_FOR_REHYDRATION__` → `webapp.video-detail.itemInfo.itemStruct`) + cookie
+- `downloader/tiktok.js` — scrap link + downloader TikTok (video/audio/foto), tanpa dependensi npm (curl + z2captcha opsional).
+  Halaman video (`__UNIVERSAL_DATA_FOR_REHYDRATION__` → `webapp.video-detail.itemInfo.itemStruct`) + cookie
   jar (ttwid/tt_chain_token/msToken) → URL video dari `video.bitrateInfo[].PlayAddr.UrlList`, `video.playAddr`,
   `video.downloadAddr`, audio dari `music.playUrl`. Kalau halaman kena challenge, fallback ke z2captcha
   (`browser.openPage` headless); API detail `GET /api/item/detail` bisa dipaksa `--api` dengan signature
   `z2captcha.sign.signWeb` (X-Dynosaur/X-Gnarly/X-Bogus) — kalau body kosong, fallback halaman.
-  `link` mengecek URL via HEAD + `cookieHeader` (verified); URL media butuh cookie + Referer tiktok.com.
-  Mode: `info`, `formats`, `link` (`--quality best|<tinggi>`, `--index <n>`, `--audio`, `--api`, `--solve`).
+  Post foto/slideshow (`/photo/<id>`) dirender JS → diambil via browser z2captcha lalu gambar di-parse dari slide
+  `photomode-image`. `link` mengecek URL via HEAD + `cookieHeader` (verified); URL media butuh cookie + Referer.
+  `download` menyimpan video (mp4, kualitas terbaik / `--quality <p>`), audio (`--audio`, m4a), atau semua foto
+  slideshow (jpg bernomor, 6 paralel) ke `--out` (default `tiktok-out`).
+  Mode: `info`, `formats`, `link`, `download` (`--quality best|<p>`, `--index <n>`, `--audio`, `--out <dir>`,
+  `--name <file>`, `--api`, `--solve`).
 
 ### check
 
@@ -109,6 +113,9 @@ node downloader/tiktok.js info "https://www.tiktok.com/@tiktok/video/71065943122
 node downloader/tiktok.js formats 7106594312292453675
 node downloader/tiktok.js link 7106594312292453675 --quality 1080
 node downloader/tiktok.js link 7106594312292453675 --audio
+node downloader/tiktok.js download 7106594312292453675 --quality 1080 --out tiktok-out
+node downloader/tiktok.js download 7106594312292453675 --audio --out tiktok-out
+node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" --out tiktok-out
 
 node check/bsu.js info bsu-out
 node check/bsu.js cek 3201010101010001 bsu-out
