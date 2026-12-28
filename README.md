@@ -11,7 +11,7 @@ Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 |---|---|
 | `film/` | Film — scraper situs film (LK21) |
 | `komik/` | Komik/manhwa — scraper situs baca online |
-| `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok) |
+| `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `dev/` | Platform developer/tool — snippet kode, API publik |
@@ -66,6 +66,13 @@ Kategori dibuat hanya kalau ada isinya.
   Mode: `info`, `formats`, `link`, `download` (`--quality best|<p>`, `--index <n>`, `--audio`, `--out <dir>`,
   `--name <file>`, `--api`, `--solve`).
 
+- `downloader/googledrive.js` — scraper + downloader Google Drive (file publik). Metadata dari halaman view
+  `window.viewerData.itemJson` (title, mimeType, ukuran byte `itemJson[25][2]`, pemilik, directUrl); link dari
+  `drive.usercontent.google.com/download?id=<id>&export=download`. File besar (>100MB) memunculkan halaman
+  "Virus scan warning" berisi form `confirm=t` + `uuid` — di-parse lalu dipakai untuk link final; unduh via curl
+  ke `--out` (default `gdrive-out`). Google Docs/Sheets/Slides diekspor docx/xlsx/pptx. Folder belum didukung.
+  Mode: `info`, `link`, `download` (`--out <dir>`, `--name <file>`, `--cookie`, `--proxy`).
+
 ### check
 
 - `check/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
@@ -117,6 +124,10 @@ node downloader/tiktok.js link 7106594312292453675 --audio
 node downloader/tiktok.js download 7106594312292453675 --quality 1080 --out tiktok-out
 node downloader/tiktok.js download 7106594312292453675 --audio --out tiktok-out
 node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" --out tiktok-out
+
+node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
+node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
+node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa --out gdrive-out
 
 node check/bsu.js info bsu-out
 node check/bsu.js cek 3201010101010001 bsu-out
