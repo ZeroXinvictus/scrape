@@ -5,7 +5,7 @@
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://manhwadesu.email/
 ✦ 𝗡𝗼𝘁𝗲 : WordPress (tema mdreader) di belakang Cloudflare UAM ("Just a moment...").
   Clearance `cf_clearance` diselesaikan sekali lewat z2captcha/camoucat (`solve.uam`), di-cache di
-  `<tmp>/manhwadesu-clearance.json` dan dipakai ulang sampai kedaluwarsa; bisa juga lewat cookie:<cf_clearance=...> / MWS_COOKIE.
+  `<tmp>/manhwadesu-clearance.json` dan dipakai ulang sampai kedaluwarsa; 
   Listing HTML: `/` (`/page/<n>/`), `/komik/page/<n>/` (`?type=&order=`), `/?s=<q>` (`/search/<q>/page/<n>/`),
   `/genres/<slug>/page/<n>/`. Detail seri `/komik/<slug>/`: metadata + daftar chapter dari `#chapterlist`.
   Chapter `/komik/<slug>-chapter-<n>/`: gambar dari `<script id="md-reader-json">` → `sources[].images`.
@@ -18,7 +18,6 @@
 - node manhwadesu.js list [page] [type:<t>] [order:<o>]    — daftar semua komik (type: manga|manhwa|manhua|comic|novel; order: update|latest|popular|title|titlereverse)
 - node manhwadesu.js detail <slug|url> [selftest]         — detail seri: metadata, genre, sinopsis, semua chapter, related
 - node manhwadesu.js chapter <slug|url> [selftest]        — isi chapter: semua URL gambar per server, prev/next, seri
-- opsi: cookie:<cf_clearance=...> [ua:<ua>] · solveproxy:<url>
 - node manhwadesu.js help                                 — bantuan
 - output JSON rapi
 **/
@@ -33,7 +32,7 @@ const baseUrl = 'https://manhwadesu.email';
 const defaultUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const timeoutMs = 30000;
 const clearanceTtlMs = 20 * 60 * 1000;
-const clearancePath = path.join(process.env.MWS_CLEARANCE_PATH || os.tmpdir(), 'manhwadesu-clearance.json');
+const clearancePath = path.join(os.tmpdir(), 'manhwadesu-clearance.json');
 
 function fail(message) {
   console.log(JSON.stringify({ ok: false, error: message }));
@@ -60,33 +59,26 @@ function firstMatch(re, s, index = 1) {
 
 function parseCli(argv) {
   const opts = {
-    cookie: process.env.MWS_COOKIE || null,
-    userAgent: process.env.MWS_USER_AGENT || null,
-    solveProxy: null,
     type: '',
     order: '',
     selftest: false,
   };
   const positional = [];
-  const bare = new Set(['selftest']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const key = arg.toLowerCase();
     if (arg === '-h' || arg === '--help' || key === 'help') { positional.push('help'); continue; }
-    if (bare.has(key)) { opts[key] = true; continue; }
+    if (key === 'selftest') { opts.selftest = true; continue; }
     const sep = arg.indexOf(':');
     const ck = sep > 0 ? key.slice(0, sep) : null;
     const assign = (k, v) => {
-      if (k === 'cookie') { opts.cookie = v; return true; }
       if (k === 'type') { opts.type = v; return true; }
       if (k === 'order') { opts.order = v; return true; }
-      if (k === 'ua' || k === 'useragent') { opts.userAgent = v; return true; }
-      if (k === 'solveproxy') { opts.solveProxy = v; return true; }
       if (k === 'page') { positional.push(v); return true; }
       return false;
     };
     if (ck && assign(ck, arg.slice(sep + 1))) continue;
-    if (positional.length >= 2 && ['cookie', 'type', 'order', 'ua', 'solveproxy'].includes(key)) {
+    if (positional.length >= 2 && ['type', 'order'].includes(key)) {
       if (i + 1 >= argv.length) throw new Error(`opsi ${arg} butuh nilai`);
       assign(key, argv[++i]);
       continue;
@@ -98,15 +90,6 @@ function parseCli(argv) {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
-}
-
-function savedUserAgent() {
-  try {
-    const data = JSON.parse(fs.readFileSync(clearancePath, 'utf8'));
-    return data && data.userAgent ? data.userAgent : null;
-  } catch {
-    return null;
-  }
 }
 
 function loadClearance() {
@@ -131,7 +114,7 @@ function loadZ2() {
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
-  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH atau pakai cookie:<cf_clearance=...>');
+  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH');
 }
 
 function isChallenge(status, body) {
@@ -139,14 +122,13 @@ function isChallenge(status, body) {
   return /Just a moment\.\.\.|challenges\.cloudflare\.com|cf-mitigated|Attention Required! \| Cloudflare/i.test(String(body || ''));
 }
 
-async function solveClearance(opts) {
+async function solveClearance() {
   const z2 = loadZ2();
   try {
     const result = await z2.solve.uam({
       url: `${baseUrl}/`,
       headless: true,
       timeout: 90000,
-      ...(opts['solve-proxy'] ? { proxy: opts['solve-proxy'] } : {}),
     });
     if (!result || !result.cookieHeader) throw new Error('clearance Cloudflare kosong');
     const clearance = {
@@ -174,10 +156,8 @@ async function fetchOnce(url, headers) {
   return { status: res.status, ok: res.ok, text: await res.text(), url: res.url || url };
 }
 
-async function request(url, opts = {}, tries = 3) {
-  let clearance = opts.cookie
-    ? { cookieHeader: opts.cookie, userAgent: opts.userAgent || savedUserAgent() || defaultUserAgent, solvedAt: Date.now() }
-    : loadClearance();
+async function request(url, tries = 3) {
+  let clearance = loadClearance();
   let lastErr;
   for (let attempt = 1; attempt <= tries; attempt++) {
     try {
@@ -185,8 +165,7 @@ async function request(url, opts = {}, tries = 3) {
       if (clearance && clearance.cookieHeader) headers['Cookie'] = clearance.cookieHeader;
       const res = await fetchOnce(url, headers);
       if (isChallenge(res.status, res.text)) {
-        if (opts.cookie) throw new Error(`Cloudflare menolak cookie yang diberikan (HTTP ${res.status}) ${url}`);
-        clearance = await solveClearance(opts);
+        clearance = await solveClearance();
         const retry = await fetchOnce(url, { 'User-Agent': clearance.userAgent, 'Cookie': clearance.cookieHeader });
         if (isChallenge(retry.status, retry.text)) throw new Error(`Cloudflare challenge belum lolos (HTTP ${retry.status}) ${url}`);
         if (!retry.ok) throw new Error(`HTTP ${retry.status} ${url}`);
@@ -473,9 +452,6 @@ function usage() {
     '  node manhwadesu.js help',
     '',
     'Opsi posisional:',
-    '  cookie:<cf_clearance=...>   pakai clearance Cloudflare sendiri',
-    '  ua:<ua>                     UA pasangan cookie (default: UA solver / Chrome)',
-    '  solveproxy:<url>            proxy untuk solver UAM',
     '  type:<t>                    manga|manhwa|manhua|comic|novel (mode list)',
     '  order:<o>                   update|latest|popular|title|titlereverse (mode list)',
     '',
@@ -498,16 +474,10 @@ async function main() {
     return;
   }
 
-  const opts = {
-    cookie: parsed.cookie,
-    userAgent: parsed.userAgent,
-    'solve-proxy': parsed.solveProxy,
-  };
-
   if (cmd === 'home') {
     const page = parsePage(positional[1]);
     const url = page > 1 ? `${baseUrl}/page/${page}/` : `${baseUrl}/`;
-    const html = await request(url, opts);
+    const html = await request(url);
     const items = parseCards(html);
     const hero = page === 1 ? parseHero(html) : [];
     console.log(JSON.stringify({ ok: true, author, mode: 'home', url, page, count: items.length, pagination: parsePagination(html), hero, items }, null, 2));
@@ -521,7 +491,7 @@ async function main() {
     const url = page > 1
       ? `${baseUrl}/search/${encodeURIComponent(keyword)}/page/${page}/`
       : `${baseUrl}/?s=${encodeURIComponent(keyword)}`;
-    const html = await request(url, opts);
+    const html = await request(url);
     const items = parseCards(html);
     console.log(JSON.stringify({ ok: true, author, mode: 'search', keyword, url, page, count: items.length, pagination: parsePagination(html), items }, null, 2));
     return;
@@ -534,7 +504,7 @@ async function main() {
     const url = page > 1
       ? `${baseUrl}/genres/${encodeURIComponent(slug)}/page/${page}/`
       : `${baseUrl}/genres/${encodeURIComponent(slug)}/`;
-    const html = await request(url, opts);
+    const html = await request(url);
     const items = parseCards(html);
     const heading = firstMatch(/<h1[^>]*>([\s\S]*?)<\/h1>/, html);
     console.log(JSON.stringify({ ok: true, author, mode: 'genre', genre: slug, heading, url, page, count: items.length, pagination: parsePagination(html), items }, null, 2));
@@ -551,13 +521,13 @@ async function main() {
       if (type) query.push(`type=${encodeURIComponent(type)}`);
       if (order) query.push(`order=${encodeURIComponent(order)}`);
       const url = `${baseUrl}/komik/?${query.join('&')}`;
-      const html = await request(url, opts);
+      const html = await request(url);
       const items = parseCards(html);
       console.log(JSON.stringify({ ok: true, author, mode: 'list', type: type || null, order: order || null, url, page, count: items.length, pagination: parsePagination(html, page), items }, null, 2));
       return;
     }
     const url = page > 1 ? `${baseUrl}/komik/page/${page}/` : `${baseUrl}/komik/`;
-    const html = await request(url, opts);
+    const html = await request(url);
     const items = parseCards(html);
     console.log(JSON.stringify({ ok: true, author, mode: 'list', type: null, order: null, url, page, count: items.length, pagination: parsePagination(html, page), items }, null, 2));
     return;
@@ -567,7 +537,7 @@ async function main() {
     const arg = (positional[1] || '').trim();
     if (!/^https?:\/\//i.test(arg) && /^komik\//.test(arg) && !/\/komik\/[^/]+\/?$/.test(arg)) throw new Error(`pakai perintah chapter untuk URL chapter: ${arg}`);
     const url = resolveUrl(arg, 'detail');
-    const html = await request(url, opts);
+    const html = await request(url);
     const detail = parseDetail(html, url);
     if (!/class="md-series|md-sh-title/.test(html)) throw new Error(`bukan halaman detail seri: ${url}`);
     if (parsed.selftest) {
@@ -580,7 +550,7 @@ async function main() {
 
   if (cmd === 'chapter') {
     const url = resolveUrl(positional[1], 'chapter');
-    const html = await request(url, opts);
+    const html = await request(url);
     const chapter = parseChapter(html, url);
     if (parsed.selftest) {
       if (!chapter.title || !chapter.imageCount) throw new Error('selftest: chapter tanpa gambar');

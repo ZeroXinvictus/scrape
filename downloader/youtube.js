@@ -6,19 +6,17 @@
 ✦ 𝗡𝗼𝘁𝗲 : Innertube player API (`POST /youtubei/v1/player`) pakai client ANDROID_VR (fallback: IOS, VISIONOS,
   TVHTML5, WEB, MWEB). Tanpa login, YouTube sering membalas LOGIN_REQUIRED ("Sign in to confirm you're not a bot")
   untuk sebagian video/IP — `info` fallback ke oEmbed, `formats`/`link` melaporkan errornya apa adanya; bisa coba
-  client:<nama>, proxy:<url>, atau cookie:<cookie youtube>. Output `link` berisi URL googlevideo langsung (video/audio
-  terpisah untuk kualitas >360p, perlu digabung sendiri mis. via ffmpeg). Jangan hapus wm
+  client:<nama>. Output `link` berisi URL googlevideo langsung (video/audio terpisah untuk kualitas >360p, perlu
+  digabung sendiri mis. via ffmpeg). Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node youtube.js info <url|id>                    — metadata video + ringkasan format
 - node youtube.js formats <url|id>                 — daftar lengkap format + URL langsung tiap itag
 - node youtube.js link <url|id> [opsi]             — URL media siap pakai (default: video terbaik + audio terpisah)
-- opsi posisional: quality:<n|best> · audio · itag:<n> · client:<nama> · proxy:<url> · cookie:<...> · ua:<...> · timeout:<ms>
+- opsi posisional: quality:<n|best> · audio · itag:<n> · client:<nama>
 - output JSON rapi
 **/
 'use strict';
-
-const { execFile } = require('child_process');
 
 const author = 'zeprhx';
 const playerUrl = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
@@ -83,25 +81,17 @@ function parseCli(argv) {
     itag: null,
     quality: 'best',
     client: null,
-    proxy: process.env.YT_PROXY || null,
-    cookie: process.env.YT_COOKIE || null,
-    userAgent: null,
-    timeout: timeoutMs,
     audio: false,
   };
   const positional = [];
   const commands = new Set(['info', 'formats', 'link', 'help']);
   const bareFlags = new Set(['audio']);
-  const valuedArgs = new Set(['itag', 'quality', 'q', 'client', 'proxy', 'cookie', 'ua', 'useragent', 'timeout']);
+  const valuedArgs = new Set(['itag', 'quality', 'q', 'client']);
   const assign = (k, v) => {
     if (v === undefined) return false;
     if (k === 'itag') opts.itag = v;
     else if (k === 'quality' || k === 'q') opts.quality = v;
     else if (k === 'client') opts.client = v;
-    else if (k === 'proxy') opts.proxy = v;
-    else if (k === 'cookie') opts.cookie = v;
-    else if (k === 'ua' || k === 'useragent') opts.userAgent = v;
-    else if (k === 'timeout') opts.timeout = Number(v) || timeoutMs;
     else return false;
     return true;
   };
@@ -155,44 +145,7 @@ function pickClient(name) {
   return [found, ...clients.filter((c) => c !== found)];
 }
 
-function runCurl(args, timeout) {
-  return new Promise((resolve, reject) => {
-    execFile('curl', args, { timeout, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {
-      if (err) {
-        const msg = String(stderr || err.message || '').trim();
-        return reject(new Error(msg || `curl exit ${err.code}`));
-      }
-      resolve(stdout);
-    });
-  });
-}
-
-async function curlPlayer(videoId, client, opts = {}) {
-  const args = ['-sS', '-L', '-m', String(Math.max(1, Math.ceil((Number(opts.timeout) || timeoutMs) / 1000)))];
-  if (opts.proxy) args.push('-x', opts.proxy);
-  const marker = '\n__YT_HTTP__';
-  args.push('-X', 'POST', playerUrl);
-  args.push('-H', 'Content-Type: application/json');
-  args.push('-H', `User-Agent: ${opts.userAgent || client.userAgent}`);
-  args.push('-H', 'Accept-Language: en-US,en;q=0.9');
-  if (opts.cookie) args.push('-H', `Cookie: ${opts.cookie}`);
-  args.push('--data-raw', JSON.stringify({ context: { client: client.context }, videoId, contentCheckOk: true, racyCheckOk: true }));
-  args.push('-w', marker + '%{http_code}');
-  const out = await runCurl(args, (Number(opts.timeout) || timeoutMs) + 5000);
-  const idx = out.lastIndexOf(marker);
-  const text = idx >= 0 ? out.slice(0, idx) : out;
-  const status = idx >= 0 ? parseInt(out.slice(idx + marker.length), 10) || 0 : 0;
-  if (status && status !== 200) throw new Error(`HTTP ${status} player API: ${text.slice(0, 120)}`);
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`respon player API bukan JSON: ${text.slice(0, 120)}`);
-  }
-  return data;
-}
-
-async function playerRequest(videoId, client, opts = {}) {
+async function playerRequest(videoId, client) {
   const body = {
     context: { client: client.context },
     videoId,
@@ -201,44 +154,32 @@ async function playerRequest(videoId, client, opts = {}) {
   };
   const headers = {
     'Content-Type': 'application/json',
-    'User-Agent': opts.userAgent || client.userAgent,
+    'User-Agent': client.userAgent,
     'Accept-Language': 'en-US,en;q=0.9',
   };
-  if (opts.cookie) headers['Cookie'] = opts.cookie;
-  const timeout = Number(opts.timeout) || timeoutMs;
-
-  if (opts.proxy) {
-    let lastErr;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try { return await curlPlayer(videoId, client, opts); } catch (err) { lastErr = err; if (attempt < 2) await sleep(500); }
-    }
-    throw lastErr;
-  }
-
-  let res;
   for (let attempt = 1; attempt <= 2; attempt++) {
+    let res;
     try {
       res = await fetch(playerUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeout),
+        signal: AbortSignal.timeout(timeoutMs),
       });
-      break;
     } catch (err) {
       if (attempt === 2) throw new Error(`gagal menghubungi YouTube: ${err.message}`);
       await sleep(500);
+      continue;
+    }
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status} player API: ${text.slice(0, 120)}`);
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(`respon player API bukan JSON: ${text.slice(0, 120)}`);
     }
   }
-  const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status} player API: ${text.slice(0, 120)}`);
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`respon player API bukan JSON: ${text.slice(0, 120)}`);
-  }
-  return data;
+  throw new Error('gagal menghubungi YouTube');
 }
 
 function allFormats(data) {
@@ -349,7 +290,7 @@ function buildGateError(videoId, tried, loginRequired, lastReason, opts) {
   const parts = [];
   if (loginRequired) {
     parts.push(`YouTube menolak permintaan (LOGIN_REQUIRED${lastReason ? `: ${lastReason}` : ''}) untuk video ${videoId}`);
-    parts.push('coba client:<nama>, proxy:<url>, atau cookie:<cookie youtube> (cookie penuh dari browser yang login)');
+    parts.push('coba client:<nama> (mis. WEB, IOS, VISIONOS, TVHTML5, MWEB) atau IP lain');
   } else {
     parts.push(`tidak ada format dengan url langsung untuk video ${videoId}${lastReason ? ` (${lastReason})` : ''}`);
     if (opts.client) parts.push(`client dipaksa: ${opts.client}; coba tanpa client`);
@@ -365,7 +306,7 @@ async function resolvePlayer(videoId, opts = {}) {
   for (const client of pickClient(opts.client)) {
     let data;
     try {
-      data = await playerRequest(videoId, client, opts);
+      data = await playerRequest(videoId, client);
     } catch (err) {
       tried.push({ client: client.name, error: err.message });
       continue;
@@ -455,10 +396,6 @@ function usage() {
     '  audio              ambil audio saja',
     '  itag:<n>           pilih format berdasarkan itag',
     '  client:<nama>      ANDROID_VR | IOS | VISIONOS | TVHTML5 | WEB | MWEB',
-    '  proxy:<url>        proxy HTTP/S untuk request player',
-    '  cookie:<cookie>    cookie header YouTube (untuk video yang kena bot check)',
-    '  ua:<ua>            override User-Agent',
-    '  timeout:<ms>       timeout request player (default 20000)',
     '',
     'Contoh:',
     '  node youtube.js info dQw4w9WgXcQ',

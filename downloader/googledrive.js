@@ -13,7 +13,7 @@
 - node googledrive.js info <url|id>               — metadata file (nama, mime, ukuran, pemilik, link)
 - node googledrive.js link <url|id>               — link download langsung (termasuk confirm/uuid kalau kena scan warning)
 - node googledrive.js download <url|id> [opsi]    — unduh file ke out:<dir> (default gdrive-out)
-- opsi posisional: out:<dir> · name:<file> · cookie:<...> · ua:<ua> · proxy:<url> · timeout:<ms>
+- opsi posisional: out:<dir> · name:<file>
 - output JSON rapi
 **/
 'use strict';
@@ -36,10 +36,6 @@ function parseCli(argv) {
   const opts = {
     out: defaultOutDir,
     name: null,
-    cookie: process.env.GD_COOKIE || null,
-    userAgent: null,
-    proxy: process.env.GD_PROXY || null,
-    timeout: timeoutMs,
   };
   const positional = [];
   const commands = new Set(['info', 'link', 'download', 'help']);
@@ -52,18 +48,9 @@ function parseCli(argv) {
     const colonKey = sep > 0 ? key.slice(0, sep) : null;
     if (colonKey === 'out' || colonKey === 'dir' || colonKey === 'o') { opts.out = arg.slice(sep + 1); continue; }
     if (colonKey === 'name' || colonKey === 'file' || colonKey === 'f') { opts.name = arg.slice(sep + 1); continue; }
-    if (colonKey === 'cookie') { opts.cookie = arg.slice(sep + 1); continue; }
-    if (colonKey === 'proxy') { opts.proxy = arg.slice(sep + 1); continue; }
-    if (colonKey === 'ua' || colonKey === 'useragent') { opts.userAgent = arg.slice(sep + 1); continue; }
-    if (colonKey === 'timeout') { opts.timeout = Number(arg.slice(sep + 1)) || timeoutMs; continue; }
     if (positional.length >= 2) {
-      // argumen ke-3+: out/name/cookie/proxy/ua/timeout diikuti nilainya
       if (key === 'out' || key === 'dir' || key === 'o') { opts.out = argv[++i] || opts.out; continue; }
       if (key === 'name' || key === 'file' || key === 'f') { opts.name = argv[++i] || null; continue; }
-      if (key === 'cookie') { opts.cookie = argv[++i] || null; continue; }
-      if (key === 'proxy') { opts.proxy = argv[++i] || null; continue; }
-      if (key === 'ua' || key === 'useragent') { opts.userAgent = argv[++i] || null; continue; }
-      if (key === 'timeout') { opts.timeout = Number(argv[++i]) || timeoutMs; continue; }
     }
     positional.push(arg);
   }
@@ -101,13 +88,9 @@ function resolveInput(input) {
   return m[1];
 }
 
-function curlBase(opts, timeoutOverride) {
-  const t = timeoutOverride === 0 ? 0 : (Number(timeoutOverride) || Number(opts.timeout) || timeoutMs);
-  const args = ['-sS', '-L', '-m', String(Math.ceil(t / 1000)),
-    '-A', opts.userAgent || defaultUserAgent, '-H', 'Accept-Language: en-US,en;q=0.9'];
-  if (opts.proxy) args.push('-x', opts.proxy);
-  if (opts.cookie) args.push('-H', `Cookie: ${opts.cookie}`);
-  return args;
+function curlBase(timeoutSeconds) {
+  const t = timeoutSeconds === 0 ? 0 : (timeoutSeconds || Math.ceil(timeoutMs / 1000));
+  return ['-sS', '-L', '-m', String(t), '-A', defaultUserAgent, '-H', 'Accept-Language: en-US,en;q=0.9'];
 }
 
 function parseViewerItem(html) {
@@ -194,9 +177,9 @@ function headerValue(rawHeaders, name) {
   return m ? m[1].trim() : null;
 }
 
-async function fetchMeta(id, opts) {
+async function fetchMeta(id) {
   const viewUrl = `https://drive.google.com/file/d/${id}/view`;
-  const html = await runCurl([...curlBase(opts), '-o', '-', viewUrl], (Number(opts.timeout) || timeoutMs) + 10000);
+  const html = await runCurl([...curlBase(Math.ceil((timeoutMs + 10000) / 1000)), '-o', '-', viewUrl], timeoutMs + 10000);
   const item = parseViewerItem(html);
   const ogTitle = (html.match(/property="og:title" content="([^"]*)"/) || [])[1];
   const isDocs = /^application\/vnd\.google-apps\./.test(item?.mimeType || '');
@@ -216,8 +199,8 @@ async function fetchMeta(id, opts) {
   };
 }
 
-async function resolveDownload(id, opts, meta) {
-  const metaInfo = meta || await fetchMeta(id, opts);
+async function resolveDownload(id, meta) {
+  const metaInfo = meta || await fetchMeta(id);
   // Google Docs/Sheets/Slides: pakai endpoint export.
   if (/^application\/vnd\.google-apps\./.test(metaInfo.mimeType || '')) {
     const kind = /spreadsheet/.test(metaInfo.mimeType || '') ? 'spreadsheets' : /presentation/.test(metaInfo.mimeType || '') ? 'presentation' : 'document';
@@ -235,7 +218,7 @@ async function resolveDownload(id, opts, meta) {
   }
 
   const firstUrl = `https://drive.usercontent.google.com/download?id=${id}&export=download`;
-  const rawHeaders = await runCurl([...curlBase(opts), '-D', '-', '-o', '/dev/null', '-r', '0-0', firstUrl], 40000).catch(() => '');
+  const rawHeaders = await runCurl([...curlBase(45), '-D', '-', '-o', '/dev/null', '-r', '0-0', firstUrl], 50000).catch(() => '');
   const contentType = headerValue(rawHeaders, 'content-type') || '';
   const disposition = headerValue(rawHeaders, 'content-disposition');
   const contentRange = headerValue(rawHeaders, 'content-range');
@@ -243,7 +226,7 @@ async function resolveDownload(id, opts, meta) {
 
   if (contentType.includes('text/html')) {
     // Halaman "Virus scan warning" (file besar) — parse form confirm/uuid.
-    const page = await runCurl([...curlBase(opts), '-o', '-', firstUrl], 40000);
+    const page = await runCurl([...curlBase(45), '-o', '-', firstUrl], 50000);
     const form = parseScanForm(page);
     if (!form) throw new Error('Google Drive membalas halaman HTML tak dikenal (bukan file, bukan form confirm); file mungkin butuh login/izin');
     return {
@@ -304,10 +287,6 @@ function usage() {
     'Opsi posisional:',
     '  out:<dir>          folder output (default gdrive-out)',
     '  name:<file>        nama file output (default dari Content-Disposition / judul)',
-    '  cookie:<cookie>    cookie header tambahan',
-    '  ua:<ua>            override User-Agent',
-    '  proxy:<url>        proxy HTTP/S',
-    '  timeout:<ms>       timeout request awal (default 30000)',
     '',
     'Contoh:',
     '  node googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"',
@@ -328,7 +307,7 @@ async function main() {
   const id = resolveInput(target);
 
   if (cmd === 'info') {
-    const meta = await fetchMeta(id, opts);
+    const meta = await fetchMeta(id);
     console.log(JSON.stringify({
       ok: true, author, mode: 'info',
       id: meta.id,
@@ -346,8 +325,8 @@ async function main() {
   }
 
   if (cmd === 'link') {
-    const meta = await fetchMeta(id, opts);
-    const dl = await resolveDownload(id, opts, meta);
+    const meta = await fetchMeta(id);
+    const dl = await resolveDownload(id, meta);
     console.log(JSON.stringify({
       ok: true, author, mode: 'link',
       id: dl.id,
@@ -363,22 +342,19 @@ async function main() {
       confirm: dl.confirm,
       uuid: dl.uuid,
       link: dl.downloadUrl,
-      headers: {
-        'User-Agent': opts.userAgent || defaultUserAgent,
-      },
     }, null, 2));
     return;
   }
 
   if (cmd === 'download') {
-    const meta = await fetchMeta(id, opts);
-    const dl = await resolveDownload(id, opts, meta);
+    const meta = await fetchMeta(id);
+    const dl = await resolveDownload(id, meta);
     const outDir = path.resolve(String(opts.out || defaultOutDir));
     fs.mkdirSync(outDir, { recursive: true });
     const fileName = sanitizeName(opts.name || dl.filename || dl.title || id);
     const outFile = path.join(outDir, fileName);
     process.stderr.write(`mengunduh ${fileName} (${dl.size ? fmtBytes(dl.size) : dl.sizeText || 'ukuran tidak diketahui'})...\n`);
-    const args = [...curlBase(opts, 0), '--fail', '--retry', '3', '--retry-delay', '2', '-o', outFile, '-w', '%{http_code} %{content_type} %{size_download}'];
+    const args = [...curlBase(0), '--fail', '--retry', '3', '--retry-delay', '2', '-o', outFile, '-w', '%{http_code} %{content_type} %{size_download}'];
     args.push(dl.downloadUrl);
     // download bisa lama: timeout execFile dilonggarkan (0 = tanpa batas dari sisi node; curl -m 0 juga).
     const out = await runCurl(args, 0).catch(async (err) => {
