@@ -12,8 +12,8 @@
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node googledrive.js info <url|id>               — metadata file (nama, mime, ukuran, pemilik, link)
 - node googledrive.js link <url|id>               — link download langsung (termasuk confirm/uuid kalau kena scan warning)
-- node googledrive.js download <url|id> [opsi]    — unduh file ke --out (default gdrive-out)
-- opsi: --out <dir> · --name <file> · --cookie "<cookie>" · --user-agent "<ua>" · --proxy <url> · --timeout <ms>
+- node googledrive.js download <url|id> [opsi]    — unduh file ke out:<dir> (default gdrive-out)
+- opsi posisional: out:<dir> · name:<file> · cookie:<...> · ua:<ua> · proxy:<url> · timeout:<ms>
 - output JSON rapi
 **/
 'use strict';
@@ -32,25 +32,42 @@ function fail(message) {
   process.exit(1);
 }
 
-function parseArgs(argv) {
-  const flags = {};
+function parseCli(argv) {
+  const opts = {
+    out: defaultOutDir,
+    name: null,
+    cookie: process.env.GD_COOKIE || null,
+    userAgent: null,
+    proxy: process.env.GD_PROXY || null,
+    timeout: timeoutMs,
+  };
   const positional = [];
-  const valued = new Set(['out', 'name', 'cookie', 'user-agent', 'proxy', 'timeout']);
+  const commands = new Set(['info', 'link', 'download', 'help']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const name = arg.slice(2);
-      if (valued.has(name)) {
-        if (i + 1 >= argv.length) throw new Error(`opsi --${name} butuh nilai`);
-        flags[name] = argv[++i];
-      } else {
-        flags[name] = true;
-      }
-    } else {
-      positional.push(arg);
+    const key = arg.toLowerCase();
+    if (arg === '-h' || arg === '--help' || key === 'help') { positional.push('help'); continue; }
+    if (commands.has(key) && !positional.includes(key)) { positional.push(key); continue; }
+    const sep = arg.indexOf(':');
+    const colonKey = sep > 0 ? key.slice(0, sep) : null;
+    if (colonKey === 'out' || colonKey === 'dir' || colonKey === 'o') { opts.out = arg.slice(sep + 1); continue; }
+    if (colonKey === 'name' || colonKey === 'file' || colonKey === 'f') { opts.name = arg.slice(sep + 1); continue; }
+    if (colonKey === 'cookie') { opts.cookie = arg.slice(sep + 1); continue; }
+    if (colonKey === 'proxy') { opts.proxy = arg.slice(sep + 1); continue; }
+    if (colonKey === 'ua' || colonKey === 'useragent') { opts.userAgent = arg.slice(sep + 1); continue; }
+    if (colonKey === 'timeout') { opts.timeout = Number(arg.slice(sep + 1)) || timeoutMs; continue; }
+    if (positional.length >= 2) {
+      // argumen ke-3+: out/name/cookie/proxy/ua/timeout diikuti nilainya
+      if (key === 'out' || key === 'dir' || key === 'o') { opts.out = argv[++i] || opts.out; continue; }
+      if (key === 'name' || key === 'file' || key === 'f') { opts.name = argv[++i] || null; continue; }
+      if (key === 'cookie') { opts.cookie = argv[++i] || null; continue; }
+      if (key === 'proxy') { opts.proxy = argv[++i] || null; continue; }
+      if (key === 'ua' || key === 'useragent') { opts.userAgent = argv[++i] || null; continue; }
+      if (key === 'timeout') { opts.timeout = Number(argv[++i]) || timeoutMs; continue; }
     }
+    positional.push(arg);
   }
-  return { flags, positional };
+  return { opts, positional };
 }
 
 function decodeEntities(s) {
@@ -282,39 +299,33 @@ function usage() {
     '  node googledrive.js info <url|id>               — metadata file',
     '  node googledrive.js link <url|id>               — link download langsung',
     '  node googledrive.js download <url|id> [opsi]    — unduh file',
-    '  node googledrive.js --help',
+    '  node googledrive.js help',
     '',
-    'Opsi:',
-    '  --out <dir>               folder output (default gdrive-out)',
-    '  --name <file>             nama file output (default dari Content-Disposition / judul)',
-    '  --cookie "<cookie>"       cookie header tambahan',
-    '  --user-agent "<ua>"       override User-Agent',
-    '  --proxy <url>             proxy HTTP/S',
-    '  --timeout <ms>            timeout request awal (default 30000)',
+    'Opsi posisional:',
+    '  out:<dir>          folder output (default gdrive-out)',
+    '  name:<file>        nama file output (default dari Content-Disposition / judul)',
+    '  cookie:<cookie>    cookie header tambahan',
+    '  ua:<ua>            override User-Agent',
+    '  proxy:<url>        proxy HTTP/S',
+    '  timeout:<ms>       timeout request awal (default 30000)',
     '',
     'Contoh:',
     '  node googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"',
     '  node googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa',
-    '  node googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa --out gdrive-out',
+    '  node googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out',
   ].join('\n');
 }
 
 async function main() {
-  const { flags, positional } = parseArgs(process.argv.slice(2));
+  const { opts, positional } = parseCli(process.argv.slice(2));
   const cmd = positional[0];
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return;
   }
   const target = positional[1];
   if (!target) throw new Error(`argumen url/id kosong untuk perintah ${cmd}`);
   const id = resolveInput(target);
-  const opts = {
-    cookie: flags.cookie || process.env.GD_COOKIE || null,
-    userAgent: flags['user-agent'] || null,
-    proxy: flags.proxy || process.env.GD_PROXY || null,
-    timeout: flags.timeout ? Number(flags.timeout) : timeoutMs,
-  };
 
   if (cmd === 'info') {
     const meta = await fetchMeta(id, opts);
@@ -362,9 +373,9 @@ async function main() {
   if (cmd === 'download') {
     const meta = await fetchMeta(id, opts);
     const dl = await resolveDownload(id, opts, meta);
-    const outDir = path.resolve(String(flags.out || defaultOutDir));
+    const outDir = path.resolve(String(opts.out || defaultOutDir));
     fs.mkdirSync(outDir, { recursive: true });
-    const fileName = sanitizeName(flags.name || dl.filename || dl.title || id);
+    const fileName = sanitizeName(opts.name || dl.filename || dl.title || id);
     const outFile = path.join(outDir, fileName);
     process.stderr.write(`mengunduh ${fileName} (${dl.size ? fmtBytes(dl.size) : dl.sizeText || 'ukuran tidak diketahui'})...\n`);
     const args = [...curlBase(opts, 0), '--fail', '--retry', '3', '--retry-delay', '2', '-o', outFile, '-w', '%{http_code} %{content_type} %{size_download}'];
@@ -394,7 +405,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai --help)`);
+  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
 }
 
 main().catch((err) => fail(err.message));

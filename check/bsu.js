@@ -7,13 +7,13 @@
   Form Cek NIK: POST /api/cek-nik JSON {nik, captcha_token} → {status, message};
   status: DITETAPKAN | BELUM_DITETAPKAN | UNAVAILABLE | ERROR. Captcha: Cloudflare Turnstile
   (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha v1.0.9/camoucat;
-  proxy Indonesia dipakai otomatis dari proxyscrape saat IP diblokir (atau --proxy / BSU_PROXY).
+  proxy Indonesia dipakai otomatis dari proxyscrape saat IP diblokir (atau proxy:<url> / BSU_PROXY).
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node bsu.js [info] [outDir]           — scrape halaman BSU (program, besaran, syarat, langkah, FAQ, captcha)
 - node bsu.js cek <nik> [outDir]       — cek NIK penerima BSU (Turnstile → POST /api/cek-nik)
-- node bsu.js --help                   — bantuan
-- opsi: --proxy <url> · --solve-proxy <url> · --token <token> · --no-auto-proxy · --timeout <ms>
+- node bsu.js help                   — bantuan
+- opsi posisional: proxy:<url> · solveproxy:<url> · token:<token> · noautoproxy · timeout:<ms>
 - output JSON rapi
 **/
 'use strict';
@@ -48,24 +48,41 @@ function stripTags(html) {
   return decodeEntities(String(html).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
-function parseArgs(argv) {
-  const opts = { flags: {}, positional: [] };
-  const valued = new Set(['proxy', 'solve-proxy', 'token', 'timeout']);
+function parseCli(argv) {
+  const params = {
+    proxy: '',
+    solveProxy: '',
+    token: '',
+    noAutoProxy: false,
+    timeout: solveTimeoutMs,
+  };
+  const positional = [];
+  const valued = new Set(['proxy', 'solveproxy', 'token', 'timeout']);
+  const bare = new Set(['noautoproxy']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const name = arg.slice(2);
-      if (valued.has(name)) {
-        if (i + 1 >= argv.length) throw new Error(`opsi --${name} butuh nilai`);
-        opts.flags[name] = argv[++i];
-      } else {
-        opts.flags[name] = true;
-      }
-    } else {
-      opts.positional.push(arg);
+    const key = arg.toLowerCase();
+    if (arg === '-h' || arg === '--help' || key === 'help') { positional.push('help'); continue; }
+    if (bare.has(key)) { params.noAutoProxy = true; continue; }
+    const sep = arg.indexOf(':');
+    const ck = sep > 0 ? key.slice(0, sep) : null;
+    const vv = sep > 0 ? arg.slice(sep + 1) : null;
+    if (ck === 'proxy') { params.proxy = vv; continue; }
+    if (ck === 'solveproxy') { params.solveProxy = vv; continue; }
+    if (ck === 'token') { params.token = vv; continue; }
+    if (ck === 'timeout') { params.timeout = Number(vv) || solveTimeoutMs; continue; }
+    if (positional.length >= 2 && valued.has(key)) {
+      if (i + 1 >= argv.length) throw new Error(`opsi ${arg} butuh nilai`);
+      const v = argv[++i];
+      if (key === 'proxy') params.proxy = v;
+      else if (key === 'solveproxy') params.solveProxy = v;
+      else if (key === 'token') params.token = v;
+      else if (key === 'timeout') params.timeout = Number(v) || solveTimeoutMs;
+      continue;
     }
+    positional.push(arg);
   }
-  return opts;
+  return { params, positional };
 }
 
 function isCloudflareBlock(res) {
@@ -163,9 +180,9 @@ async function fetchPage(opts) {
   } catch (err) {
     if (!/fetch failed|timeout|aborted/i.test(err.message)) throw err;
   }
-  if (opts.noAutoProxy && !explicit) throw new Error('Cloudflare memblokir IP ini; pakai --proxy <url> atau set BSU_PROXY');
+  if (opts.noAutoProxy && !explicit) throw new Error('Cloudflare memblokir IP ini; pakai proxy:<url> atau set BSU_PROXY');
   const found = await proxyFirstSuccess(site + '/', {}, 12000);
-  if (!found) throw new Error('Cloudflare memblokir IP ini dan tidak ada proxy yang jalan; pakai --proxy <url>');
+  if (!found) throw new Error('Cloudflare memblokir IP ini dan tidak ada proxy yang jalan; pakai proxy:<url>');
   if (found.res.status !== 200) throw new Error(`GET ${site}/ via proxy ${found.proxy} HTTP ${found.res.status}`);
   return { html: found.res.text, proxy: found.proxy };
 }
@@ -224,7 +241,7 @@ function loadZ2() {
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
-  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH atau pakai --token <token>');
+  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH atau pakai token:<token>');
 }
 
 async function solveTurnstile(sitekey, proxy) {
@@ -266,31 +283,31 @@ async function postCekNik(nik, token, opts, preferredProxy) {
   } catch (err) {
     if (!/fetch failed|timeout|aborted/i.test(err.message)) throw err;
   }
-  if (opts.noAutoProxy) throw new Error('Cloudflare memblokir POST /api/cek-nik; pakai --proxy <url> atau set BSU_PROXY');
+  if (opts.noAutoProxy) throw new Error('Cloudflare memblokir POST /api/cek-nik; pakai proxy:<url> atau set BSU_PROXY');
   const found = await proxyFirstSuccess(endpoint, requestOpts, 15000);
-  if (!found) throw new Error('Cloudflare memblokir POST /api/cek-nik dan tidak ada proxy yang jalan; pakai --proxy <url>');
+  if (!found) throw new Error('Cloudflare memblokir POST /api/cek-nik dan tidak ada proxy yang jalan; pakai proxy:<url>');
   return found.res;
 }
 
 async function main() {
-  const cli = parseArgs(process.argv.slice(2));
+  const cli = parseCli(process.argv.slice(2));
   const mode = cli.positional[0] || 'info';
-  if (mode === '--help' || mode === '-h' || mode === 'help' || cli.flags.help) {
+  if (mode === 'help' || mode === '--help' || mode === '-h') {
     console.log(JSON.stringify({
       ok: true, author, site, usage: [
         'node bsu.js [info] [outDir]',
         'node bsu.js cek <nik> [outDir]',
-        'node bsu.js --help',
-      ], options: ['--proxy <url>', '--solve-proxy <url>', '--token <token>', '--no-auto-proxy', '--timeout <ms>'],
+        'node bsu.js help',
+      ], options: ['proxy:<url>', 'solveproxy:<url>', 'token:<token>', 'noautoproxy', 'timeout:<ms>'],
     }, null, 2));
     return;
   }
   const opts = {
-    proxy: cli.flags.proxy || '',
-    solveProxy: cli.flags['solve-proxy'] || '',
-    token: cli.flags.token || '',
-    noAutoProxy: Boolean(cli.flags['no-auto-proxy']),
-    timeout: cli.flags.timeout ? Number(cli.flags.timeout) : solveTimeoutMs,
+    proxy: cli.params.proxy,
+    solveProxy: cli.params.solveProxy,
+    token: cli.params.token,
+    noAutoProxy: cli.params.noAutoProxy,
+    timeout: cli.params.timeout,
   };
 
   if (mode === 'info') {

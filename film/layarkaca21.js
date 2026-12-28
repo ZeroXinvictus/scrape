@@ -12,8 +12,8 @@
 - node layarkaca21.js home [page]                      — film terbaru
 - node layarkaca21.js search <keyword> [page]        — cari film
 - node layarkaca21.js category <slug> [page]         — daftar film per genre/kategori (movies, serial-tv, drama, horror, dll)
-- node layarkaca21.js detail <slug|url> [--selftest] — detail lengkap: metadata, players, download
-- node layarkaca21.js --help                         — bantuan
+- node layarkaca21.js detail <slug|url> [selftest] — detail lengkap: metadata, players, download
+- node layarkaca21.js help                          — bantuan
 - output JSON rapi
 **/
 'use strict';
@@ -262,8 +262,8 @@ function usage() {
     '  node layarkaca21.js home [page]',
     '  node layarkaca21.js search <keyword> [page]',
     '  node layarkaca21.js category <slug> [page]',
-    '  node layarkaca21.js detail <slug|url> [--selftest]',
-    '  node layarkaca21.js --help',
+    '  node layarkaca21.js detail <slug|url> [selftest]',
+    '  node layarkaca21.js help',
     '',
     'Contoh:',
     '  node layarkaca21.js home',
@@ -283,7 +283,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
 
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return;
   }
@@ -334,7 +334,7 @@ async function main() {
     const detail = parseDetail(html, url);
     if (!detail.postId && !detail.tabs.length) throw new Error(`bukan halaman detail film: ${url}`);
     const players = await fetchPlayers(url, detail.postId, detail.tabs);
-    if (argv.includes('--selftest')) {
+    if (argv.includes('selftest')) {
       if (!detail.title || !detail.postId || !detail.tabs.length) throw new Error('selftest: detail tidak lengkap');
       if (players.length !== detail.tabs.length) throw new Error('selftest: jumlah player tidak cocok');
       if (!players.some((p) => p.embed)) throw new Error('selftest: tidak ada embed player');
@@ -347,7 +347,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai --help)`);
+  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
 }
 
 main().catch((err) => fail(err.message));

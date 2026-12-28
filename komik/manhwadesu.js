@@ -5,7 +5,7 @@
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://manhwadesu.email/
 ✦ 𝗡𝗼𝘁𝗲 : WordPress (tema mdreader) di belakang Cloudflare UAM ("Just a moment...").
   Clearance `cf_clearance` diselesaikan sekali lewat z2captcha/camoucat (`solve.uam`), di-cache di
-  `<tmp>/manhwadesu-clearance.json` dan dipakai ulang sampai kedaluwarsa; bisa juga lewat --cookie / MWS_COOKIE.
+  `<tmp>/manhwadesu-clearance.json` dan dipakai ulang sampai kedaluwarsa; bisa juga lewat cookie:<cf_clearance=...> / MWS_COOKIE.
   Listing HTML: `/` (`/page/<n>/`), `/komik/page/<n>/` (`?type=&order=`), `/?s=<q>` (`/search/<q>/page/<n>/`),
   `/genres/<slug>/page/<n>/`. Detail seri `/komik/<slug>/`: metadata + daftar chapter dari `#chapterlist`.
   Chapter `/komik/<slug>-chapter-<n>/`: gambar dari `<script id="md-reader-json">` → `sources[].images`.
@@ -15,11 +15,11 @@
 - node manhwadesu.js home [page]                          — hero pick + komik update terbaru
 - node manhwadesu.js search <keyword> [page]              — cari komik
 - node manhwadesu.js genre <slug> [page]                  — daftar komik per genre (adult, romance, milf, dll)
-- node manhwadesu.js list [page] [--type <t>] [--order <o>] — daftar semua komik (type: manga|manhwa|manhua|comic|novel; order: update|latest|popular|title|titlereverse)
-- node manhwadesu.js detail <slug|url> [--selftest]       — detail seri: metadata, genre, sinopsis, semua chapter, related
-- node manhwadesu.js chapter <slug|url> [--selftest]      — isi chapter: semua URL gambar per server, prev/next, seri
-- opsi: --cookie "<cf_clearance=...>" [--user-agent "<ua>"] · --solve-proxy <url>
-- node manhwadesu.js --help                               — bantuan
+- node manhwadesu.js list [page] [type:<t>] [order:<o>]    — daftar semua komik (type: manga|manhwa|manhua|comic|novel; order: update|latest|popular|title|titlereverse)
+- node manhwadesu.js detail <slug|url> [selftest]         — detail seri: metadata, genre, sinopsis, semua chapter, related
+- node manhwadesu.js chapter <slug|url> [selftest]        — isi chapter: semua URL gambar per server, prev/next, seri
+- opsi: cookie:<cf_clearance=...> [ua:<ua>] · solveproxy:<url>
+- node manhwadesu.js help                                 — bantuan
 - output JSON rapi
 **/
 'use strict';
@@ -58,24 +58,42 @@ function firstMatch(re, s, index = 1) {
   return m ? decodeEntities(m[index]).trim() : null;
 }
 
-function parseArgs(argv) {
-  const flags = {};
+function parseCli(argv) {
+  const opts = {
+    cookie: process.env.MWS_COOKIE || null,
+    userAgent: process.env.MWS_USER_AGENT || null,
+    solveProxy: null,
+    type: '',
+    order: '',
+    selftest: false,
+  };
   const positional = [];
+  const bare = new Set(['selftest']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const name = arg.slice(2);
-      if (name === 'cookie' || name === 'solve-proxy' || name === 'type' || name === 'order' || name === 'user-agent') {
-        if (i + 1 >= argv.length) throw new Error(`opsi --${name} butuh nilai`);
-        flags[name] = argv[++i];
-      } else {
-        flags[name] = true;
-      }
-    } else {
-      positional.push(arg);
+    const key = arg.toLowerCase();
+    if (arg === '-h' || arg === '--help' || key === 'help') { positional.push('help'); continue; }
+    if (bare.has(key)) { opts[key] = true; continue; }
+    const sep = arg.indexOf(':');
+    const ck = sep > 0 ? key.slice(0, sep) : null;
+    const assign = (k, v) => {
+      if (k === 'cookie') { opts.cookie = v; return true; }
+      if (k === 'type') { opts.type = v; return true; }
+      if (k === 'order') { opts.order = v; return true; }
+      if (k === 'ua' || k === 'useragent') { opts.userAgent = v; return true; }
+      if (k === 'solveproxy') { opts.solveProxy = v; return true; }
+      if (k === 'page') { positional.push(v); return true; }
+      return false;
+    };
+    if (ck && assign(ck, arg.slice(sep + 1))) continue;
+    if (positional.length >= 2 && ['cookie', 'type', 'order', 'ua', 'solveproxy'].includes(key)) {
+      if (i + 1 >= argv.length) throw new Error(`opsi ${arg} butuh nilai`);
+      assign(key, argv[++i]);
+      continue;
     }
+    positional.push(arg);
   }
-  return { flags, positional };
+  return { opts, positional };
 }
 
 function sleep(ms) {
@@ -113,7 +131,7 @@ function loadZ2() {
   for (const candidate of candidates) {
     try { return require(candidate); } catch {}
   }
-  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH atau pakai --cookie "<cf_clearance=...>"');
+  throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH atau pakai cookie:<cf_clearance=...>');
 }
 
 function isChallenge(status, body) {
@@ -449,39 +467,41 @@ function usage() {
     '  node manhwadesu.js home [page]',
     '  node manhwadesu.js search <keyword> [page]',
     '  node manhwadesu.js genre <slug> [page]',
-    '  node manhwadesu.js list [page] [--type <t>] [--order <o>]',
-    '  node manhwadesu.js detail <slug|url> [--selftest]',
-    '  node manhwadesu.js chapter <slug|url> [--selftest]',
-    '  node manhwadesu.js --help',
+    '  node manhwadesu.js list [page] [type:<t>] [order:<o>]',
+    '  node manhwadesu.js detail <slug|url> [selftest]',
+    '  node manhwadesu.js chapter <slug|url> [selftest]',
+    '  node manhwadesu.js help',
     '',
-    'Opsi:',
-    '  --cookie "<cf_clearance=...>"   pakai clearance Cloudflare sendiri',
-    '  --user-agent "<ua>"             UA pasangan cookie (default: UA solver / Chrome)',
-    '  --solve-proxy <url>             proxy untuk solver UAM',
+    'Opsi posisional:',
+    '  cookie:<cf_clearance=...>   pakai clearance Cloudflare sendiri',
+    '  ua:<ua>                     UA pasangan cookie (default: UA solver / Chrome)',
+    '  solveproxy:<url>            proxy untuk solver UAM',
+    '  type:<t>                    manga|manhwa|manhua|comic|novel (mode list)',
+    '  order:<o>                   update|latest|popular|title|titlereverse (mode list)',
     '',
     'Contoh:',
     '  node manhwadesu.js home',
     '  node manhwadesu.js search love 1',
     '  node manhwadesu.js genre adult 2',
-    '  node manhwadesu.js list 1 --type manhwa --order popular',
+    '  node manhwadesu.js list 1 type:manhwa order:popular',
     '  node manhwadesu.js detail love-quest',
     '  node manhwadesu.js chapter love-quest-chapter-46',
   ].join('\n');
 }
 
 async function main() {
-  const { flags, positional } = parseArgs(process.argv.slice(2));
+  const { opts: parsed, positional } = parseCli(process.argv.slice(2));
   const cmd = positional[0];
 
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return;
   }
 
   const opts = {
-    cookie: flags.cookie || process.env.MWS_COOKIE || null,
-    userAgent: flags['user-agent'] || process.env.MWS_USER_AGENT || null,
-    'solve-proxy': flags['solve-proxy'] || null,
+    cookie: parsed.cookie,
+    userAgent: parsed.userAgent,
+    'solve-proxy': parsed.solveProxy,
   };
 
   if (cmd === 'home') {
@@ -523,8 +543,8 @@ async function main() {
 
   if (cmd === 'list') {
     const page = parsePage(positional[1]);
-    const type = typeof flags.type === 'string' ? flags.type : '';
-    const order = typeof flags.order === 'string' ? flags.order : '';
+    const type = parsed.type || '';
+    const order = parsed.order || '';
     const query = [];
     if (type || order) {
       query.push(`page=${page}`);
@@ -550,7 +570,7 @@ async function main() {
     const html = await request(url, opts);
     const detail = parseDetail(html, url);
     if (!/class="md-series|md-sh-title/.test(html)) throw new Error(`bukan halaman detail seri: ${url}`);
-    if (flags.selftest) {
+    if (parsed.selftest) {
       if (!detail.title || !detail.chapters.length) throw new Error('selftest: detail tidak lengkap');
       if (!detail.genres.length) throw new Error('selftest: genre kosong');
     }
@@ -562,7 +582,7 @@ async function main() {
     const url = resolveUrl(positional[1], 'chapter');
     const html = await request(url, opts);
     const chapter = parseChapter(html, url);
-    if (flags.selftest) {
+    if (parsed.selftest) {
       if (!chapter.title || !chapter.imageCount) throw new Error('selftest: chapter tanpa gambar');
       if (!chapter.series.url) throw new Error('selftest: seri tidak terbaca');
     }
@@ -570,7 +590,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai --help)`);
+  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
 }
 
 main().catch((err) => fail(err.message));

@@ -12,13 +12,12 @@
   Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- node tiktok.js info <url|id>                    — metadata video/foto (author, stats, music, durasi, cover)
-- node tiktok.js formats <url|id>                 — semua URL video/audio/foto (bitrate, resolusi, host, index)
-- node tiktok.js link <url|id> [opsi]             — URL media siap pakai (default kualitas terbaik)
-- node tiktok.js download <url|id> [opsi]         — unduh video (default terbaik), audio, atau semua foto slideshow
-- opsi: --quality best|<tinggi, mis. 720> · --audio · --images · --index <n> · --out <dir> · --name <file>
-        --api (coba API detail bertanda tangan z2captcha) · --solve (paksa solver browser z2captcha)
-        --cookie "<cookie>" · --user-agent "<ua>" · --proxy <url>
+- node tiktok.js info <url|id>                 — metadata video/foto (author, stats, music, durasi, cover)
+- node tiktok.js formats <url|id>              — semua URL video/audio/foto (bitrate, resolusi, host, index)
+- node tiktok.js link <url|id> [opsi]          — URL media siap pakai (default kualitas terbaik)
+- node tiktok.js download <url|id> [opsi]      — unduh video (default terbaik), audio, atau semua foto slideshow
+- opsi posisional: quality:<n|best> · index:<n> · out:<dir> · name:<file> · audio · images · api · solve · noverify
+        cookie:<...> · proxy:<url> · ua:<...> · timeout:<ms>
 - output JSON rapi
 **/
 'use strict';
@@ -41,25 +40,68 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function parseArgs(argv) {
-  const flags = {};
+function parseCli(argv) {
+  const opts = {
+    quality: 'best',
+    index: null,
+    out: 'tiktok-out',
+    name: null,
+    cookie: process.env.TT_COOKIE || null,
+    userAgent: null,
+    proxy: process.env.TT_PROXY || null,
+    timeout: timeoutMs,
+    audio: false,
+    api: false,
+    images: false,
+    solve: false,
+    verify: true,
+  };
   const positional = [];
-  const valued = new Set(['quality', 'index', 'cookie', 'user-agent', 'proxy', 'timeout', 'out', 'name']);
+  const commands = new Set(['info', 'formats', 'link', 'download', 'help']);
+  const bareFlags = new Set(['audio', 'images', 'api', 'solve', 'noverify', 'fast']);
+  const valuedArgs = new Set(['quality', 'q', 'index', 'idx', 'out', 'dir', 'o', 'name', 'file', 'f', 'cookie', 'proxy', 'ua', 'useragent', 'timeout']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const name = arg.slice(2);
-      if (valued.has(name)) {
-        if (i + 1 >= argv.length) throw new Error(`opsi --${name} butuh nilai`);
-        flags[name] = argv[++i];
-      } else {
-        flags[name] = true;
-      }
-    } else {
-      positional.push(arg);
+    const key = arg.toLowerCase();
+    if (arg === '-h' || key === 'help' || arg === '--help') { positional.push('help'); continue; }
+    if (/^https?:\/\//i.test(arg)) { positional.push(arg); continue; }
+    if (commands.has(key) && !positional.includes(key)) { positional.push(key); continue; }
+    if (bareFlags.has(key)) {
+      opts.verify = key === 'noverify' || key === 'fast' ? false : opts.verify;
+      if (key === 'audio' || key === 'images' || key === 'api' || key === 'solve') opts[key] = true;
+      continue;
     }
+    if (/^\d{3,4}p?$/.test(key)) { opts.quality = key; continue; }
+    const sep = arg.indexOf(':');
+    if (sep > 0 && valuedArgs.has(key.slice(0, sep))) {
+      const k = key.slice(0, sep);
+      const v = arg.slice(sep + 1);
+      if (k === 'quality' || k === 'q') opts.quality = v;
+      else if (k === 'index' || k === 'idx') opts.index = v;
+      else if (k === 'out' || k === 'dir' || k === 'o') opts.out = v;
+      else if (k === 'name' || k === 'file' || k === 'f') opts.name = v;
+      else if (k === 'cookie') opts.cookie = v;
+      else if (k === 'proxy') opts.proxy = v;
+      else if (k === 'ua' || k === 'useragent') opts.userAgent = v;
+      else if (k === 'timeout') opts.timeout = Number(v) || timeoutMs;
+      continue;
+    }
+    if (valuedArgs.has(key)) {
+      if (i + 1 >= argv.length) throw new Error(`opsi ${arg} butuh nilai`);
+      const v = argv[++i];
+      if (key === 'quality' || key === 'q') opts.quality = v;
+      else if (key === 'index' || key === 'idx') opts.index = v;
+      else if (key === 'out' || key === 'dir' || key === 'o') opts.out = v;
+      else if (key === 'name' || key === 'file' || key === 'f') opts.name = v;
+      else if (key === 'cookie') opts.cookie = v;
+      else if (key === 'proxy') opts.proxy = v;
+      else if (key === 'ua' || key === 'useragent') opts.userAgent = v;
+      else if (key === 'timeout') opts.timeout = Number(v) || timeoutMs;
+      continue;
+    }
+    positional.push(arg);
   }
-  return { flags, positional };
+  return { opts, positional };
 }
 
 function runCurl(args, timeout) {
@@ -414,7 +456,7 @@ async function loadVideo(input, opts) {
     apiItemSolved = solved.apiItem || null;
     source = 'page:browser';
   } else if (isChallenge(html) || opts.solve) {
-    notes.push('halaman kena challenge / --solve: pakai browser z2captcha');
+    notes.push('halaman kena challenge / solve: pakai browser z2captcha');
     const solved = await fetchPageWithBrowser(pageUrl, { ...opts, cookie: null });
     html = solved.html;
     cookies = solved.cookies;
@@ -461,9 +503,9 @@ async function loadVideo(input, opts) {
         }
         return { videoId, pageUrl, kind: 'video', item: parsed.item, cookies, source, notes };
       }
-      notes.push(`api --api signed -> HTTP ${api.status} body=${api.hasBody ? 'ada' : 'kosong'}${api.statusMsg ? ' ' + api.statusMsg : ''}; fallback halaman`);
+      notes.push(`api signed -> HTTP ${api.status} body=${api.hasBody ? 'ada' : 'kosong'}${api.statusMsg ? ' ' + api.statusMsg : ''}; fallback halaman`);
     } catch (err) {
-      notes.push(`api --api gagal: ${err.message}`);
+      notes.push(`api signed gagal: ${err.message}`);
     }
   }
 
@@ -646,59 +688,51 @@ function fmtBytes(n) {
 function usage() {
   return [
     'Usage:',
-    '  node tiktok.js info <url|id>                    — metadata video/foto',
-    '  node tiktok.js formats <url|id>                 — semua URL video + audio + foto',
-    '  node tiktok.js link <url|id> [opsi]             — URL media siap pakai',
-    '  node tiktok.js download <url|id> [opsi]         — unduh video (default terbaik) / audio / semua foto',
-    '  node tiktok.js --help',
+    '  node tiktok.js info <url|id>                 — metadata video/foto',
+    '  node tiktok.js formats <url|id>              — semua URL video + audio + foto',
+    '  node tiktok.js link <url|id> [opsi]          — URL media siap pakai',
+    '  node tiktok.js download <url|id> [opsi]      — unduh video (default terbaik) / audio / semua foto',
+    '  node tiktok.js help',
     '',
-    'Opsi:',
-    '  --quality best|<tinggi>   kualitas video (default best; mis. 720, 1080)',
-    '  --index <n>               pilih URL berdasarkan index daftar formats',
-    '  --audio                   unduh/ambil audio (music.playUrl) saja',
-    '  --images                  khusus post foto: unduh/ambil gambar slideshow saja',
-    '  --out <dir>               folder output download (default tiktok-out)',
-    '  --name <file>             nama file output tanpa ekstensi',
-    '  --api                     coba API detail bertanda tangan z2captcha lebih dulu',
-    '  --solve                   paksa ambil halaman via browser z2captcha',
-    '  --nosign                  jangan coba API bertanda tangan',
-    '  --no-verify               lewati cek HEAD + cookie (cookieHeader tetap null)',
-    '  --cookie "<cookie>"       cookie header tambahan',
-    '  --user-agent "<ua>"       override User-Agent',
-    '  --proxy <url>             proxy HTTP/S untuk curl',
-    '  --timeout <ms>            timeout fetch halaman (default 25000)',
+    'Opsi posisional:',
+    '  quality:<n|best>   kualitas video (default best; mis. 720, 1080)',
+    '  index:<n>          pilih URL berdasarkan index daftar formats',
+    '  out:<dir>          folder output download (default tiktok-out)',
+    '  name:<file>        nama file output tanpa ekstensi',
+    '  audio              unduh/ambil audio (music.playUrl) saja',
+    '  images             khusus post foto: unduh/ambil gambar slideshow saja',
+    '  api                coba API detail bertanda tangan z2captcha lebih dulu',
+    '  solve              paksa ambil halaman via browser z2captcha',
+    '  noverify           lewati cek HEAD + cookie',
+    '  cookie:<cookie>    cookie header tambahan',
+    '  ua:<ua>            override User-Agent',
+    '  proxy:<url>        proxy HTTP/S untuk curl',
+    '  timeout:<ms>       timeout fetch halaman (default 25000)',
     '',
     'Contoh:',
     '  node tiktok.js info "https://www.tiktok.com/@tiktok/video/7106594312292453675"',
     '  node tiktok.js formats 7106594312292453675',
-    '  node tiktok.js link 7106594312292453675 --quality 720',
-    '  node tiktok.js link 7106594312292453675 --audio',
-    '  node tiktok.js link 7106594312292453675 --api --quality 1080',
-    '  node tiktok.js download 7106594312292453675 --quality 1080 --out tiktok-out',
-    '  node tiktok.js download 7106594312292453675 --audio',
-    '  node tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" --out tiktok-out',
+    '  node tiktok.js link 7106594312292453675 quality:720',
+    '  node tiktok.js link 7106594312292453675 audio',
+    '  node tiktok.js link 7106594312292453675 api quality:1080',
+    '  node tiktok.js download 7106594312292453675 quality:1080 out:tiktok-out',
+    '  node tiktok.js download 7106594312292453675 audio',
+    '  node tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" out:tiktok-out',
   ].join('\n');
 }
 
 async function main() {
-  const { flags, positional } = parseArgs(process.argv.slice(2));
+  const { opts, positional } = parseCli(process.argv.slice(2));
   const cmd = positional[0];
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return;
   }
   const target = positional[1];
   if (!target) throw new Error(`argumen url/id kosong untuk perintah ${cmd}`);
-
-  const opts = {
-    cookie: flags.cookie || process.env.TT_COOKIE || null,
-    userAgent: flags['user-agent'] || null,
-    proxy: flags.proxy || process.env.TT_PROXY || null,
-    timeout: flags.timeout ? Number(flags.timeout) : timeoutMs,
-    solve: Boolean(flags.solve),
-    nosign: Boolean(flags.nosign),
-    api: Boolean(flags.api),
-  };
+  if (cmd !== 'info' && cmd !== 'formats' && cmd !== 'link' && cmd !== 'download') {
+    throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
+  }
 
   const cookieCtx = {};
   opts.cookieCtx = cookieCtx;
@@ -762,17 +796,17 @@ async function main() {
     const loaded = await loadVideo(target, opts);
     if (loaded.kind === 'photo') {
       const p = loaded.photo;
-      const idxArg = flags.index !== undefined ? Number(flags.index) : null;
+      const idxArg = opts.index !== null && opts.index !== undefined ? Number(opts.index) : null;
       const images = p.images.map((im) => ({ ...im }));
       const verified = [];
       let cookieHeader = null;
-      if (!flags['no-verify']) {
+      if (opts.verify) {
         cookieHeader = await fetchCookieHeader(opts);
         cookieCtx.cookieHeader = cookieHeader;
         for (const im of images) verified.push({ index: im.index, ...(await verifyLink(im.url, opts)) });
       }
       const chosen = idxArg !== null ? images[idxArg] : null;
-      if (idxArg !== null && !chosen) throw new Error(`--index tidak valid: ${flags.index} (0..${images.length - 1})`);
+      if (idxArg !== null && !chosen) throw new Error(`index tidak valid: ${opts.index} (0..${images.length - 1})`);
       console.log(JSON.stringify({
         ok: true, author, mode: 'link', kind: 'photo', source: loaded.source, url: p.url,
         ...(loaded.notes.length ? { notes: loaded.notes } : {}),
@@ -790,14 +824,14 @@ async function main() {
     const videos = videoUrls(item);
     const audios = audioUrls(item);
     const meta = metadata(item, videoId);
-    const qualityArg = flags.quality ? String(flags.quality).toLowerCase() : 'best';
+    const qualityArg = String(opts.quality || 'best').toLowerCase();
 
-    if (flags.audio) {
+    if (opts.audio) {
       if (!audios.length) throw new Error('audio (music.playUrl) tidak tersedia untuk video ini');
       const chosen = audios[0];
       let cookieHeader = null;
       let verified = null;
-      if (!flags['no-verify']) {
+      if (opts.verify) {
         cookieHeader = await fetchCookieHeader(opts);
         cookieCtx.cookieHeader = cookieHeader;
         verified = await verifyLink(chosen.url, opts);
@@ -812,10 +846,10 @@ async function main() {
     }
 
     if (!videos.length) throw new Error('URL video tidak ditemukan di item TikTok ini');
-    const chosen = pickVideo(videos, qualityArg, flags.index);
+    const chosen = pickVideo(videos, qualityArg, opts.index ?? undefined);
     let cookieHeader = null;
     let verified = null;
-    if (!flags['no-verify']) {
+    if (opts.verify) {
       cookieHeader = await fetchCookieHeader(opts);
       cookieCtx.cookieHeader = cookieHeader;
       verified = await verifyLink(chosen.url, opts);
@@ -835,13 +869,13 @@ async function main() {
 
   if (cmd === 'download') {
     const loaded = await loadVideo(target, opts);
-    const outDir = path.resolve(String(flags.out || 'tiktok-out'));
+    const outDir = path.resolve(String(opts.out || 'tiktok-out'));
     fs.mkdirSync(outDir, { recursive: true });
     const started = Date.now();
 
     if (loaded.kind === 'photo') {
       const p = loaded.photo;
-      const baseName = sanitizeName(flags.name || `${p.id}`);
+      const baseName = sanitizeName(opts.name || `${p.id}`);
       const slug = sanitizeName((p.title || p.desc || p.id).split('\n')[0]).slice(0, 70) || p.id;
       const files = [];
       const urls = p.images;
@@ -883,12 +917,12 @@ async function main() {
     const videos = videoUrls(item);
     const audios = audioUrls(item);
     const meta = metadata(item, videoId);
-    if (flags.audio && flags.images) throw new Error('--audio dan --images tidak bisa digabung');
+    if (opts.audio && opts.images) throw new Error('audio dan images tidak bisa digabung');
     const cookieHeader = await fetchCookieHeader(opts);
-    const baseName = sanitizeName(flags.name || `${meta.title || videoId} [${videoId}]`);
+    const baseName = sanitizeName(opts.name || `${meta.title || videoId} [${videoId}]`);
     const totalBytes = { sum: 0 };
 
-    if (flags.audio) {
+    if (opts.audio) {
       if (!audios.length) throw new Error('audio (music.playUrl) tidak tersedia untuk video ini');
       const chosen = audios[0];
       const outFile = path.join(outDir, `${baseName}.m4a`);
@@ -910,8 +944,8 @@ async function main() {
     }
 
     if (!videos.length) throw new Error('URL video tidak ditemukan di item TikTok ini');
-    const qualityArg = flags.quality ? String(flags.quality).toLowerCase() : 'best';
-    const chosen = pickVideo(videos, qualityArg, flags.index);
+    const qualityArg = String(opts.quality || 'best').toLowerCase();
+    const chosen = pickVideo(videos, qualityArg, opts.index ?? undefined);
     const outFile = path.join(outDir, `${baseName}.mp4`);
     process.stderr.write(`mengunduh video ${chosen.height || '?'}p ${chosen.bitrate ? Math.round(chosen.bitrate / 1000) + 'k' : ''} (${chosen.source})...\n`);
     const args = ['-sS', '-L', '--fail', '--retry', '3', '--retry-delay', '2', '-m', '600',
@@ -935,7 +969,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai --help)`);
+  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
 }
 
 main().catch((err) => fail(err.message));

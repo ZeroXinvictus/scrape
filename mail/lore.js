@@ -14,7 +14,7 @@
 - node lore.js inbox <inbox> [outDir]            — 25 post terbaru inbox (Atom)
 - node lore.js search <inbox> <query> [outDir]  — cari pesan di inbox (Atom)
 - node lore.js raw <inbox> <messageId> [outDir] — unduh email mentah (.eml + JSON header/body)
-- node lore.js --help                            — bantuan
+- node lore.js help                            — bantuan
 - output JSON rapi
 **/
 'use strict';
@@ -316,7 +316,7 @@ async function main() {
           'node lore.js inbox <inbox> [outDir]',
           'node lore.js search <inbox> <query> [outDir]',
           'node lore.js raw <inbox> <messageId> [outDir]',
-          'node lore.js --help',
+          'node lore.js help',
         ],
       }, null, 2));
       return;

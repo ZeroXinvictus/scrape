@@ -6,15 +6,14 @@
 ✦ 𝗡𝗼𝘁𝗲 : Innertube player API (`POST /youtubei/v1/player`) pakai client ANDROID_VR (fallback: IOS, VISIONOS,
   TVHTML5, WEB, MWEB). Tanpa login, YouTube sering membalas LOGIN_REQUIRED ("Sign in to confirm you're not a bot")
   untuk sebagian video/IP — `info` fallback ke oEmbed, `formats`/`link` melaporkan errornya apa adanya; bisa coba
-  --client, --proxy, atau --cookie "<cookie youtube>". Output `link` berisi URL googlevideo langsung (video/audio
+  client:<nama>, proxy:<url>, atau cookie:<cookie youtube>. Output `link` berisi URL googlevideo langsung (video/audio
   terpisah untuk kualitas >360p, perlu digabung sendiri mis. via ffmpeg). Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node youtube.js info <url|id>                    — metadata video + ringkasan format
 - node youtube.js formats <url|id>                 — daftar lengkap format + URL langsung tiap itag
 - node youtube.js link <url|id> [opsi]             — URL media siap pakai (default: video terbaik + audio terpisah)
-- opsi: --quality best|<tinggi, mis. 720> · --audio · --itag <n>
-        --client <ANDROID_VR|IOS|VISIONOS|TVHTML5|WEB|MWEB> · --proxy <url> · --cookie "<cookie>"
+- opsi posisional: quality:<n|best> · audio · itag:<n> · client:<nama> · proxy:<url> · cookie:<...> · ua:<...> · timeout:<ms>
 - output JSON rapi
 **/
 'use strict';
@@ -79,25 +78,50 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function parseArgs(argv) {
-  const flags = {};
+function parseCli(argv) {
+  const opts = {
+    itag: null,
+    quality: 'best',
+    client: null,
+    proxy: process.env.YT_PROXY || null,
+    cookie: process.env.YT_COOKIE || null,
+    userAgent: null,
+    timeout: timeoutMs,
+    audio: false,
+  };
   const positional = [];
-  const valued = new Set(['itag', 'quality', 'client', 'proxy', 'cookie', 'user-agent', 'timeout']);
+  const commands = new Set(['info', 'formats', 'link', 'help']);
+  const bareFlags = new Set(['audio']);
+  const valuedArgs = new Set(['itag', 'quality', 'q', 'client', 'proxy', 'cookie', 'ua', 'useragent', 'timeout']);
+  const assign = (k, v) => {
+    if (v === undefined) return false;
+    if (k === 'itag') opts.itag = v;
+    else if (k === 'quality' || k === 'q') opts.quality = v;
+    else if (k === 'client') opts.client = v;
+    else if (k === 'proxy') opts.proxy = v;
+    else if (k === 'cookie') opts.cookie = v;
+    else if (k === 'ua' || k === 'useragent') opts.userAgent = v;
+    else if (k === 'timeout') opts.timeout = Number(v) || timeoutMs;
+    else return false;
+    return true;
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const name = arg.slice(2);
-      if (valued.has(name)) {
-        if (i + 1 >= argv.length) throw new Error(`opsi --${name} butuh nilai`);
-        flags[name] = argv[++i];
-      } else {
-        flags[name] = true;
-      }
-    } else {
-      positional.push(arg);
+    const key = arg.toLowerCase();
+    if (arg === '-h' || arg === '--help' || key === 'help') { positional.push('help'); continue; }
+    if (/^https?:\/\//i.test(arg)) { positional.push(arg); continue; }
+    if (commands.has(key) && !positional.includes(key)) { positional.push(key); continue; }
+    if (bareFlags.has(key)) { opts[key] = true; continue; }
+    const sep = arg.indexOf(':');
+    if (sep > 0 && assign(key.slice(0, sep), arg.slice(sep + 1))) continue;
+    if (valuedArgs.has(key)) {
+      if (i + 1 >= argv.length) throw new Error(`opsi ${arg} butuh nilai`);
+      assign(key, argv[++i]);
+      continue;
     }
+    positional.push(arg);
   }
-  return { flags, positional };
+  return { opts, positional };
 }
 
 function resolveVideoId(input) {
@@ -325,10 +349,10 @@ function buildGateError(videoId, tried, loginRequired, lastReason, opts) {
   const parts = [];
   if (loginRequired) {
     parts.push(`YouTube menolak permintaan (LOGIN_REQUIRED${lastReason ? `: ${lastReason}` : ''}) untuk video ${videoId}`);
-    parts.push('coba --client <nama>, --proxy <url>, atau --cookie "<cookie youtube>" (cookie penuh dari browser yang login)');
+    parts.push('coba client:<nama>, proxy:<url>, atau cookie:<cookie youtube> (cookie penuh dari browser yang login)');
   } else {
     parts.push(`tidak ada format dengan url langsung untuk video ${videoId}${lastReason ? ` (${lastReason})` : ''}`);
-    if (opts.client) parts.push(`client dipaksa: ${opts.client}; coba tanpa --client`);
+    if (opts.client) parts.push(`client dipaksa: ${opts.client}; coba tanpa client`);
   }
   parts.push(`dicoba: ${tried.map((t) => `${t.client}${t.status ? `=${t.status}` : t.error ? '=ERR' : ''}`).join(', ')}`);
   return parts.join('; ');
@@ -424,45 +448,37 @@ function usage() {
     '  node youtube.js info <url|id>                    — metadata + ringkasan format',
     '  node youtube.js formats <url|id>                 — semua format + URL langsung',
     '  node youtube.js link <url|id> [opsi]             — URL video/audio siap pakai',
-    '  node youtube.js --help',
+    '  node youtube.js help',
     '',
-    'Opsi link/formats:',
-    '  --quality best|<tinggi>   kualitas video (default best; mis. 720, 1080)',
-    '  --audio                   ambil audio saja',
-    '  --itag <n>                pilih format berdasarkan itag',
-    '  --client <nama>           ANDROID_VR | IOS | VISIONOS | TVHTML5 | WEB | MWEB',
-    '  --proxy <url>             proxy HTTP/S untuk request player',
-    '  --cookie "<cookie>"       cookie header YouTube (untuk video yang kena bot check)',
-    '  --user-agent "<ua>"       override User-Agent',
-    '  --timeout <ms>            timeout request player (default 20000)',
+    'Opsi posisional:',
+    '  quality:<n|best>   kualitas video (default best; mis. 720, 1080)',
+    '  audio              ambil audio saja',
+    '  itag:<n>           pilih format berdasarkan itag',
+    '  client:<nama>      ANDROID_VR | IOS | VISIONOS | TVHTML5 | WEB | MWEB',
+    '  proxy:<url>        proxy HTTP/S untuk request player',
+    '  cookie:<cookie>    cookie header YouTube (untuk video yang kena bot check)',
+    '  ua:<ua>            override User-Agent',
+    '  timeout:<ms>       timeout request player (default 20000)',
     '',
     'Contoh:',
     '  node youtube.js info dQw4w9WgXcQ',
     '  node youtube.js link "https://youtu.be/dQw4w9WgXcQ"',
-    '  node youtube.js link dQw4w9WgXcQ --quality 720',
-    '  node youtube.js link dQw4w9WgXcQ --audio',
-    '  node youtube.js link dQw4w9WgXcQ --itag 18',
+    '  node youtube.js link dQw4w9WgXcQ quality:720',
+    '  node youtube.js link dQw4w9WgXcQ audio',
+    '  node youtube.js link dQw4w9WgXcQ itag:18',
   ].join('\n');
 }
 
 async function main() {
-  const { flags, positional } = parseArgs(process.argv.slice(2));
+  const { opts, positional } = parseCli(process.argv.slice(2));
   const cmd = positional[0];
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return;
   }
   const target = positional[1];
   if (!target) throw new Error(`argumen url/id kosong untuk perintah ${cmd}`);
   const videoId = resolveVideoId(target);
-
-  const opts = {
-    client: flags.client || null,
-    proxy: flags.proxy || process.env.YT_PROXY || null,
-    cookie: flags.cookie || process.env.YT_COOKIE || null,
-    userAgent: flags['user-agent'] || null,
-    timeout: flags.timeout ? Number(flags.timeout) : timeoutMs,
-  };
 
   if (cmd === 'info') {
     const resolved = await resolvePlayer(videoId, opts);
@@ -510,30 +526,30 @@ async function main() {
   }
 
   if (cmd === 'link') {
-    if (flags.audio && flags.itag) throw new Error('--audio dan --itag tidak bisa digabung');
+    if (opts.audio && opts.itag) throw new Error('audio dan itag tidak bisa digabung');
     const resolved = await resolvePlayer(videoId, opts);
     if (!resolved.data) throw new Error(resolved.error);
     const data = resolved.data;
     const fsList = resolved.fs;
     const meta = extractMetadata(data, videoId);
 
-    const qualityArg = flags.quality ? String(flags.quality).toLowerCase() : 'best';
+    const qualityArg = String(opts.quality || 'best').toLowerCase();
     const maxHeight = qualityArg === 'best' ? null : parseInt(qualityArg, 10);
     if (qualityArg !== 'best' && (!Number.isInteger(maxHeight) || maxHeight <= 0)) {
-      throw new Error(`--quality tidak valid: ${flags.quality} (pakai best atau angka tinggi, mis. 720)`);
+      throw new Error(`quality tidak valid: ${opts.quality} (pakai best atau angka tinggi, mis. 720)`);
     }
 
     let videoPick = null;
     let audioPick = null;
     let mode;
 
-    if (flags.audio) {
+    if (opts.audio) {
       audioPick = pickAudio(fsList);
       if (!audioPick) throw new Error('tidak ada format audio langsung (url) untuk video ini');
       mode = 'audio';
-    } else if (flags.itag) {
-      const itag = Number(flags.itag);
-      if (!Number.isInteger(itag)) throw new Error(`--itag tidak valid: ${flags.itag}`);
+    } else if (opts.itag) {
+      const itag = Number(opts.itag);
+      if (!Number.isInteger(itag)) throw new Error(`itag tidak valid: ${opts.itag}`);
       const found = fsList.find((f) => Number(f.itag) === itag);
       if (!found) throw new Error(`itag ${itag} tidak ada di daftar format`);
       const wrapped = { raw: found, meta: classify(found) };
@@ -602,7 +618,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai --help)`);
+  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
 }
 
 main().catch((err) => fail(err.message));

@@ -35,8 +35,8 @@ Kategori dibuat hanya kalau ada isinya.
 
 - `komik/manhwadesu.js` — manhwadesu.email (komik/manhwa 18+, WordPress tema mdreader).
   Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam, di-cache di
-  `<tmp>/manhwadesu-clearance.json` ±20 menit; bisa `--cookie "<cf_clearance=...>"`
-  + `--user-agent`). Listing HTML: `/` (`/page/<n>/`), `/?s=<q>` (`/search/<q>/page/<n>/`),
+  `<tmp>/manhwadesu-clearance.json` ±20 menit; bisa `cookie:<cf_clearance=...>`
+  + `ua:<ua>`). Listing HTML: `/` (`/page/<n>/`), `/?s=<q>` (`/search/<q>/page/<n>/`),
   `/genres/<slug>/page/<n>/`, `/komik/?page=<n>&type=<t>&order=<o>` atau `/komik/page/<n>/`.
   Detail `/komik/<slug>/`: metadata, genre, sinopsis, semua chapter (`#chapterlist`), related.
   Chapter `/komik/<slug>-chapter-<n>/`: URL gambar dari `<script id="md-reader-json">`
@@ -48,37 +48,37 @@ Kategori dibuat hanya kalau ada isinya.
   Innertube player API `POST /youtubei/v1/player` pakai client `ANDROID_VR` (fallback: `IOS`,
   `VISIONOS`, `TVHTML5`, `WEB`, `MWEB`). Tanpa login, sebagian video/IP dibalas `LOGIN_REQUIRED`
   ("Sign in to confirm you're not a bot") — `info` fallback ke oEmbed, `formats`/`link` melapor
-  error-nya; bisa coba `--client`, `--proxy`, atau `--cookie`. Output `link`: URL googlevideo
+  error-nya; bisa coba `client:`, `proxy:`, atau `cookie:`. Output `link`: URL googlevideo
   langsung (`videoUrl`/`audioUrl`, kualitas >360p terpisah video+audio → `needsMerge: true`,
   gabung sendiri via ffmpeg `-c copy`; kualitas 360p muxed itag 18 satu URL).
-  Mode: `info`, `formats`, `link` (`--quality best|<tinggi>`, `--audio`, `--itag <n>`).
+  Mode: `info`, `formats`, `link` (`quality:best|<tinggi>`, `audio`, `itag:<n>`).
 - `downloader/tiktok.js` — scrap link + downloader TikTok (video/audio/foto), tanpa dependensi npm (curl + z2captcha opsional).
   Halaman video (`__UNIVERSAL_DATA_FOR_REHYDRATION__` → `webapp.video-detail.itemInfo.itemStruct`) + cookie
   jar (ttwid/tt_chain_token/msToken) → URL video dari `video.bitrateInfo[].PlayAddr.UrlList`, `video.playAddr`,
   `video.downloadAddr`, audio dari `music.playUrl`. Kalau halaman kena challenge, fallback ke z2captcha
-  (`browser.openPage` headless); API detail `GET /api/item/detail` bisa dipaksa `--api` dengan signature
+  (`browser.openPage` headless); API detail `GET /api/item/detail` bisa dipaksa `api` dengan signature
   `z2captcha.sign.signWeb` (X-Dynosaur/X-Gnarly/X-Bogus) — kalau body kosong, fallback halaman.
   Post foto/slideshow (`/photo/<id>` atau URL `/video/<id>` yang ternyata `imagePost`) dirender JS → diambil via
   browser z2captcha; response `/api/item/detail` yang di-sign JS halaman ditangkap untuk metadata (stats, music,
   author) + `imagePost.images[].imageURL.urlList`, fallback parse slide `photomode-image`. `link` mengecek URL via HEAD + `cookieHeader` (verified); URL media butuh cookie + Referer.
-  `download` menyimpan video (mp4, kualitas terbaik / `--quality <p>`), audio (`--audio`, m4a), atau semua foto
-  slideshow (jpg bernomor, 6 paralel) ke `--out` (default `tiktok-out`).
-  Mode: `info`, `formats`, `link`, `download` (`--quality best|<p>`, `--index <n>`, `--audio`, `--out <dir>`,
-  `--name <file>`, `--api`, `--solve`).
+  `download` menyimpan video (mp4, kualitas terbaik / `quality:<p>`), audio (`audio`, m4a), atau semua foto
+  slideshow (jpg bernomor, 6 paralel) ke `out:<dir>` (default `tiktok-out`).
+  Mode: `info`, `formats`, `link`, `download` (`quality:best|<p>`, `index:<n>`, `audio`, `out:<dir>`,
+  `name:<file>`, `api`, `solve`).
 
 - `downloader/googledrive.js` — scraper + downloader Google Drive (file publik). Metadata dari halaman view
   `window.viewerData.itemJson` (title, mimeType, ukuran byte `itemJson[25][2]`, pemilik, directUrl); link dari
   `drive.usercontent.google.com/download?id=<id>&export=download`. File besar (>100MB) memunculkan halaman
   "Virus scan warning" berisi form `confirm=t` + `uuid` — di-parse lalu dipakai untuk link final; unduh via curl
-  ke `--out` (default `gdrive-out`). Google Docs/Sheets/Slides diekspor docx/xlsx/pptx. Folder belum didukung.
-  Mode: `info`, `link`, `download` (`--out <dir>`, `--name <file>`, `--cookie`, `--proxy`).
+  ke `out:<dir>` (default `gdrive-out`). Google Docs/Sheets/Slides diekspor docx/xlsx/pptx. Folder belum didukung.
+  Mode: `info`, `link`, `download` (`out:<dir>`, `name:<file>`, `cookie:`, `proxy:`).
 
 ### check
 
 - `check/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
   Gate: Cloudflare + Turnstile (`sitekey 0x4AAAAAAGrI6EcSRGDDneY_`, token via
-  `z2captcha` v1.0.9/camoucat atau `--token`), proxy Indonesia otomatis dari proxyscrape
-  saat IP diblokir (`--proxy` / `BSU_PROXY` untuk proxy sendiri).
+  `z2captcha` v1.0.9/camoucat atau `token:<token>`), proxy Indonesia otomatis dari proxyscrape
+  saat IP diblokir (`proxy:<url>` / `BSU_PROXY` untuk proxy sendiri).
   Endpoint: `POST /api/cek-nik` JSON `{ nik, captcha_token }` → `{ status, message }`
   (`DITETAPKAN` | `BELUM_DITETAPKAN` | `UNAVAILABLE` | `ERROR`).
   Mode: `info`, `cek <nik>`.
@@ -107,31 +107,31 @@ node film/layarkaca21.js detail samawa-2025
 node komik/manhwadesu.js home
 node komik/manhwadesu.js search love 1
 node komik/manhwadesu.js genre adult 2
-node komik/manhwadesu.js list 2 --type manhwa --order popular
+node komik/manhwadesu.js list 2 type:manhwa order:popular
 node komik/manhwadesu.js detail love-quest
 node komik/manhwadesu.js chapter love-quest-chapter-46
 
 node downloader/youtube.js info dQw4w9WgXcQ
 node downloader/youtube.js formats "https://youtu.be/dQw4w9WgXcQ"
-node downloader/youtube.js link dQw4w9WgXcQ --quality 720
-node downloader/youtube.js link dQw4w9WgXcQ --audio
-node downloader/youtube.js link dQw4w9WgXcQ --itag 18
+node downloader/youtube.js link dQw4w9WgXcQ quality:720
+node downloader/youtube.js link dQw4w9WgXcQ audio
+node downloader/youtube.js link dQw4w9WgXcQ itag:18
 
 node downloader/tiktok.js info "https://www.tiktok.com/@tiktok/video/7106594312292453675"
 node downloader/tiktok.js formats 7106594312292453675
-node downloader/tiktok.js link 7106594312292453675 --quality 1080
-node downloader/tiktok.js link 7106594312292453675 --audio
-node downloader/tiktok.js download 7106594312292453675 --quality 1080 --out tiktok-out
-node downloader/tiktok.js download 7106594312292453675 --audio --out tiktok-out
-node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" --out tiktok-out
+node downloader/tiktok.js link 7106594312292453675 quality:1080
+node downloader/tiktok.js link 7106594312292453675 audio
+node downloader/tiktok.js download 7106594312292453675 quality:1080 out:tiktok-out
+node downloader/tiktok.js download 7106594312292453675 audio out:tiktok-out
+node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" out:tiktok-out
 
 node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
 node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
-node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa --out gdrive-out
+node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out
 
 node check/bsu.js info bsu-out
 node check/bsu.js cek 3201010101010001 bsu-out
-node check/bsu.js cek 3201010101010001 bsu-out --proxy http://ip:port
+node check/bsu.js cek 3201010101010001 bsu-out proxy:http://ip:port
 
 node mail/lore.js inboxes lore-out
 node mail/lore.js inbox lkml lore-out
