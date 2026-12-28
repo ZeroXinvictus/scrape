@@ -6,8 +6,9 @@
 ✦ 𝗡𝗼𝘁𝗲 : situs Kemnaker di belakang Cloudflare (IP data center kena 403 "Sorry, you have been blocked").
   Form Cek NIK: POST /api/cek-nik JSON {nik, captcha_token} → {status, message};
   status: DITETAPKAN | BELUM_DITETAPKAN | UNAVAILABLE | ERROR. Captcha: Cloudflare Turnstile
-  (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha v1.0.9/camoucat;
-  proxy Indonesia dipakai otomatis dari proxyscrape saat IP diblokir.
+  (sitekey dari form `data-turnstile-site-key`), token diselesaikan lewat z2captcha v1.0.9/camoucat.
+  IP yang diblokir Cloudflare: script hanya fitur; set BSU_PROXY / HTTPS_PROXY / HTTP_PROXY kalau user punya proxy
+  sendiri (tidak ada proxy otomatis).
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node bsu.js [info] [outDir]           — scrape halaman BSU (program, besaran, syarat, langkah, FAQ, captcha)
@@ -26,7 +27,6 @@ const site = 'https://bsu.kemnaker.go.id';
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const nikPattern = /^\d{16}$/;
 const defaultSitekey = '0x4AAAAAAGrI6EcSRGDDneY_';
-const proxySource = 'https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&country=ID&timeout=5000';
 const solveTimeoutMs = 120000;
 
 function fail(message) {
@@ -102,62 +102,22 @@ async function directRequest(url, { method = 'GET', headers = {}, body, timeoutM
   return { status: res.status, contentType: res.headers.get('content-type') || '', text, via: 'direct' };
 }
 
-async function discoverProxies() {
-  try {
-    const res = await directRequest(proxySource, { timeoutMs: 20000 });
-    if (res.status !== 200) return [];
-    return [...new Set(res.text.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^(\d{1,3}\.){3}\d{1,3}:\d+$/.test(s)))];
-  } catch {
-    return [];
-  }
-}
-
-async function proxyFirstSuccess(url, requestOpts = {}, timeoutMs = 12000) {
-  const candidates = await discoverProxies();
-  if (!candidates.length) return null;
-  const poolSize = Math.min(12, candidates.length);
-  let next = 0;
-  let done = 0;
-  let settled = false;
-  return new Promise((resolve) => {
-    const worker = async () => {
-      while (!settled && next < candidates.length) {
-        const proxy = `http://${candidates[next++]}`;
-        try {
-          const res = await curlRequest(url, { ...requestOpts, proxy, timeoutMs });
-          if (res.status > 0 && !isCloudflareBlock(res)) {
-            if (!settled) { settled = true; resolve({ res, proxy }); }
-            return;
-          }
-        } catch {}
-      }
-      done++;
-      if (done === poolSize && !settled) resolve(null);
-    };
-    for (let i = 0; i < poolSize; i++) worker();
-  });
-}
-
 async function fetchPage(opts) {
   const explicit = opts.proxy || process.env.BSU_PROXY || process.env.HTTPS_PROXY || process.env.HTTP_PROXY || '';
   if (explicit) {
-    try {
-      const res = await curlRequest(site + '/', { proxy: explicit, timeoutMs: 20000 });
-      if (res.status === 200 && !isCloudflareBlock(res)) return { html: res.text, proxy: explicit };
-    } catch {}
+    const res = await curlRequest(site + '/', { proxy: explicit, timeoutMs: 20000 });
+    if (res.status === 200 && !isCloudflareBlock(res)) return { html: res.text, proxy: explicit };
+    throw new Error(`GET ${site}/ via proxy ${explicit} HTTP ${res.status}`);
   }
   try {
     const res = await directRequest(site + '/', { timeoutMs: 20000 });
-    if (res.status === 200) return { html: res.text, proxy: '' };
-    if (!isCloudflareBlock(res)) throw new Error(`GET ${site}/ HTTP ${res.status}`);
+    if (res.status === 200 && !isCloudflareBlock(res)) return { html: res.text, proxy: '' };
+    if (isCloudflareBlock(res)) throw new Error('Cloudflare memblokir IP ini (403); set BSU_PROXY / HTTPS_PROXY kalau punya proxy sendiri');
+    throw new Error(`GET ${site}/ HTTP ${res.status}`);
   } catch (err) {
     if (!/fetch failed|timeout|aborted/i.test(err.message)) throw err;
+    throw new Error(`gagal menghubungi ${site}: ${err.message}`);
   }
-  if (opts.noAutoProxy && !explicit) throw new Error('Cloudflare memblokir IP ini; coba lagi nanti atau IP lain');
-  const found = await proxyFirstSuccess(site + '/', {}, 12000);
-  if (!found) throw new Error('Cloudflare memblokir IP ini dan tidak ada proxy yang jalan');
-  if (found.res.status !== 200) throw new Error(`GET ${site}/ via proxy ${found.proxy} HTTP ${found.res.status}`);
-  return { html: found.res.text, proxy: found.proxy };
 }
 
 function parsePage(html) {
@@ -217,7 +177,7 @@ function loadZ2() {
   throw new Error('z2captcha tidak ditemukan; set Z2CAPTCHA_PATH');
 }
 
-async function solveTurnstile(sitekey, proxy) {
+async function solveTurnstile(sitekey) {
   const z2 = loadZ2();
   try {
     const result = await z2.solve.turnstile({
@@ -225,7 +185,6 @@ async function solveTurnstile(sitekey, proxy) {
       sitekey,
       headless: 'virtual',
       timeout: solveTimeoutMs,
-      ...(proxy ? { proxy } : {}),
     });
     if (!result || !result.token) throw new Error('token turnstile kosong');
     return result;
@@ -244,22 +203,20 @@ async function postCekNik(nik, token, opts, preferredProxy) {
   };
   const endpoint = site + '/api/cek-nik';
   const requestOpts = { method: 'POST', headers, body };
-  if (preferredProxy) {
-    try {
-      const res = await curlRequest(endpoint, { ...requestOpts, proxy: preferredProxy, timeoutMs: 30000 });
-      if (!isCloudflareBlock(res)) return res;
-    } catch {}
+  const proxy = preferredProxy || opts.proxy || process.env.BSU_PROXY || process.env.HTTPS_PROXY || process.env.HTTP_PROXY || '';
+  if (proxy) {
+    const res = await curlRequest(endpoint, { ...requestOpts, proxy, timeoutMs: 30000 });
+    if (isCloudflareBlock(res)) throw new Error(`Cloudflare memblokir POST /api/cek-nik via proxy ${proxy} (HTTP ${res.status})`);
+    return res;
   }
   try {
     const res = await directRequest(endpoint, { ...requestOpts, timeoutMs: 30000 });
-    if (!isCloudflareBlock(res)) return res;
+    if (isCloudflareBlock(res)) throw new Error('Cloudflare memblokir POST /api/cek-nik (403); set BSU_PROXY / HTTPS_PROXY kalau punya proxy sendiri');
+    return res;
   } catch (err) {
     if (!/fetch failed|timeout|aborted/i.test(err.message)) throw err;
+    throw new Error(`gagal POST /api/cek-nik: ${err.message}`);
   }
-  if (opts.noAutoProxy) throw new Error('Cloudflare memblokir POST /api/cek-nik; coba lagi nanti atau IP lain');
-  const found = await proxyFirstSuccess(endpoint, requestOpts, 15000);
-  if (!found) throw new Error('Cloudflare memblokir POST /api/cek-nik dan tidak ada proxy yang jalan');
-  return found.res;
 }
 
 async function main() {
@@ -277,9 +234,7 @@ async function main() {
   }
   const opts = {
     proxy: '',
-    solveProxy: '',
     token: '',
-    noAutoProxy: false,
     timeout: solveTimeoutMs,
   };
 
@@ -307,15 +262,7 @@ async function main() {
     let token = opts.token;
     let solveInfo = null;
     if (!token) {
-      let solved;
-      try {
-        solved = await solveTurnstile(sitekey, opts.solveProxy || '');
-      } catch (err) {
-        if (opts.solveProxy || opts.noAutoProxy) throw err;
-        const fallbackProxy = proxy || '';
-        if (!fallbackProxy) throw err;
-        solved = await solveTurnstile(sitekey, fallbackProxy);
-      }
+      const solved = await solveTurnstile(sitekey);
       token = solved.token;
       solveInfo = { durationMs: solved.durationMs, timings: solved.timings || null };
     }
