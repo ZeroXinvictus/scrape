@@ -32,7 +32,13 @@ Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `bypass/lor
 
 ### media
 
-- (kosong)
+- `media/layarkaca21.js` — layarkaca21.co (LK21, WordPress tema Muvipro, tanpa auth).
+  Listing HTML: `/` (`/page/<n>/`), `/?s=<q>` (`/search/<q>/page/<n>/` untuk halaman >1),
+  `/category/<slug>/page/<n>/`. Detail `/slug/`: rating, sinopsis, genre, kualitas, tahun,
+  durasi, negara, release, bahasa, sutradara, cast, link download, dan seluruh tab player
+  yang diambil via `POST /wp-admin/admin-ajax.php`
+  `action=muvipro_player_content&tab=pN&post_id=<id>` → iframe embed.
+  Mode: `home`, `search`, `category`, `detail`.
 
 ### tools
 
@@ -47,6 +53,11 @@ node bypass/lore.js inboxes lore-out
 node bypass/lore.js inbox lkml lore-out
 node bypass/lore.js search lkml hashx lore-out
 node bypass/lore.js raw lkml "<message-id>" lore-out
+
+node media/layarkaca21.js home
+node media/layarkaca21.js search samawa 1
+node media/layarkaca21.js category movies 2
+node media/layarkaca21.js detail samawa-2025
 
 node tools/codeku.js https://codeku.zarofficial.me codeku-out
 
