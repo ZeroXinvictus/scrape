@@ -17,6 +17,7 @@ dan `ai/unlimitedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Clo
 | `ai/` | AI — asisten AI TikTok Tako (API mobile), Unlimited AI (web app AIPKit, banyak model) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `search/` | Pencarian media sosial (Threads, X/Twitter, Reddit) |
+| `game/` | Protokol game — bedah APK & penyusun request (Mobile Legends: Bang Bang) |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
@@ -155,6 +156,10 @@ Kategori dibuat hanya kalau ada isinya.
 - [`search/reddit.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/reddit.js) — Pencarian Reddit lewat arsip PullPush (`https://api.pullpush.io/reddit/search/submission/`) karena Reddit tanpa login diblokir, tanpa dependensi npm. Field: id, title, text (selftext), author, subreddit, subredditUrl, url permalink, link, domain, createdAt, score, upvoteRatio, comments, over18, isSelf, flair, thumbnail; pagination internal via `before` untuk limit > 100, retry 3x saat timeout/5xx. Sort: `new`, `top`, `comments`. Mode: `search <query> [limit] [subreddit] [sort]`. Terakhir diuji: 2026-12-29.
 - [`search/linkedin.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/linkedin.js) — Pencarian lowongan LinkedIn via guest API `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` (tanpa login; pencarian orang/perusahaan LinkedIn butuh login), tanpa dependensi npm. Field: id, title, company, companyUrl, companyLogo, location, url, postedAt, postedAtText, benefits; 10 item per halaman, retry saat 429/challenge. `detail`: title, company, companyUrl, companyLogo, location, url, postedAtText, applicants, criteria (seniority, employment type, industries), description, descriptionHtml. Mode: `search <query> [location] [page]`, `detail <jobId>`. Terakhir diuji: 2026-12-29.
 
+### game
+
+- [`game/mlbb.js`](https://github.com/ZeroXinvictus/scrape/blob/main/game/mlbb.js) — Mobile Legends: Bang Bang (`com.mobile.legends`, APK v22.2.38.12584, md5 `4dc059fb0b5b11b59d68fbc8d70980bf`). Hasil bedah statis bytecode Lua (`assets/Resources4-*.dat` → `android/lua/logic.unity3d`, 9466 chunk, opcode table diacak lalu dipulihkan): 143 cmdId relevan + 61 definisi struct SDP dari `lua/08255.luac` (Role), `lua/08256.luac` (City/Social/Visitor), `lua/08258.luac` (Login), dikirim lewat `GameReceiveMessageLua` di `lua/08227.luac` ke `Socket_GameServer`. Inti "stalk" (lihat profil pemain): `Cmd_Role_GetPlayerBaseInfo_CS` id 10143 → `_SC` 10144 (`ulUid`, `uiSvrId`, `sRewardPredictId`; respons 136 field termasuk `sName`, `uiLevel`, `uiFaceId`, `iMythPoint`, `vVisitors`, `vLikerList`, `iBattleTotalNum`, `iFansNum`, dll), plus `Cmd_Role_GetPlayerBattleInfo_New_CS` 10159, `Cmd_Role_GetPlayerHeroInfo_New_CS` 10161, `Cmd_Role_GetPlayerLeagueInfo_CS` 10165, `Cmd_Role_GetCardInfo_CS` 11498, `Cmd_Role_FriendBaseInfo_CS` 10157, `Cmd_Role_GetPersonalCardList_CS` 10431, `Cmd_Friend_FindFriends_CS` 11153, `Cmd_Role_GetVisitorList_CS` 111061, `Cmd_Role_GetLikerList_CS` 111063. Endpoint dari `assets/version/android/version.xml`/`iplist.xml`: login `login.ml.youngjoygame.com:30021` (dan varian US/global/newlogin), report `:30071`, version `https://loginclientversion.ml.youngjoygame.com:30022`. Codec SDP (`SdpPackerImpl`/`SdpUnpackerImpl`) dan stack login (`NetworkManager`, RSA, session/token) ada di native C# (`libcsharp`, `libfirst`, `liblogic`) yang diunduh saat runtime, bukan di APK — jadi tool menyediakan penyusun request + `createClient({ send })` untuk transport yang diinject; `probe` mengecek TCP endpoint. Mode: `cmds [filter]`, `proto <nama>`, `stalk <uid> <zone>`, `endpoints`, `probe <host> <port>`. Self-test: `node game/mlbb.test.js`. Terakhir diuji: 2026-12-29.
+
 ## Cara pakai
 
 ```bash
@@ -264,6 +269,12 @@ node search/reddit.js search openai 5 OpenAI new
 node search/linkedin.js search programmer Indonesia
 node search/linkedin.js search "ai engineer" Jakarta 2
 node search/linkedin.js detail 4502321963
+
+node game/mlbb.js cmds BaseInfo
+node game/mlbb.js proto Cmd_Role_GetPlayerBaseInfo_SC
+node game/mlbb.js stalk 123456789 1234
+node game/mlbb.js endpoints
+node game/mlbb.js probe login.ml.youngjoygame.com 30021
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
