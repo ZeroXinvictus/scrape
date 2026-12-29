@@ -2,7 +2,7 @@
 
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
-`check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, dan `proxy/rayobyte.js`
+`film/layarkaca21.js`, `check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, dan `proxy/rayobyte.js`
 yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 
 ## Kategori
@@ -25,13 +25,17 @@ Kategori dibuat hanya kalau ada isinya.
 
 ### film
 
-- `film/layarkaca21.js` — layarkaca21.co (LK21, WordPress tema Muvipro, tanpa auth).
-  Listing HTML: `/` (`/page/<n>/`), `/?s=<q>` (`/search/<q>/page/<n>/` untuk halaman >1),
-  `/category/<slug>/page/<n>/`. Detail `/slug/`: rating, sinopsis, genre, kualitas, tahun,
-  durasi, negara, release, bahasa, sutradara, cast, link download, dan seluruh tab player
-  yang diambil via `POST /wp-admin/admin-ajax.php`
-  `action=muvipro_player_content&tab=pN&post_id=<id>` → iframe embed.
-  Mode: `home`, `search`, `category`, `detail`.
+- `film/layarkaca21.js` — tv14.lk21official.cc (LK21, tanpa auth).
+  Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam, di-cache per host di
+  `<tmp>/lk21official-clearance.json` ±20 menit). Listing HTML server-rendered: `/` (halaman 2-5 via
+  `/loadmore-home/page/<n>`), `/genre/<slug>`, `/country/<slug>`, `/year/<tahun>`,
+  `/populer`, `/rating`, `/latest`, `/release`, `/most-commented` (pagination `/page/<n>`).
+  Pencarian: halaman `/search?s=<q>` hanya shell; hasil diambil dari API
+  `https://gudangvape.com/search.php?s=<q>&page=<n>` (JSON `{totalPages,data[]}`).
+  Detail `/slug`: judul, tahun, poster, rating, sinopsis, genre, negara, kualitas, resolusi, durasi,
+  release, updated, subtitle, sutradara, cast, votes, semua player (`#player-list` → iframe embed
+  videonode.de), link download (dadadidi.de). Series dialihkan ke `dramamu.lk21.de` (nontondrama).
+  Mode: `home`, `search`, `category`, `country`, `year`, `list`, `detail` (detail mendukung `selftest`).
 
 ### komik
 
@@ -136,9 +140,13 @@ Kategori dibuat hanya kalau ada isinya.
 
 ```bash
 node film/layarkaca21.js home
-node film/layarkaca21.js search samawa 1
-node film/layarkaca21.js category movies 2
-node film/layarkaca21.js detail samawa-2025
+node film/layarkaca21.js home 2
+node film/layarkaca21.js search death 1
+node film/layarkaca21.js category action 2
+node film/layarkaca21.js country usa 1
+node film/layarkaca21.js year 2026 1
+node film/layarkaca21.js list populer 1
+node film/layarkaca21.js detail death-has-no-master-2027 selftest
 
 node komik/manhwadesu.js home
 node komik/manhwadesu.js search love 1
