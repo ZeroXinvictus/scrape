@@ -76,6 +76,7 @@ Kategori dibuat hanya kalau ada isinya.
 - [`downloader/ssstik.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) — ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
 
 - [`downloader/instagram.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/instagram.js) — Instagram downloader (post foto, video/reel, TV, carousel campuran foto+video; tanpa dependensi npm). Halaman post publik `/<p|reel>/<shortcode>/` menyajikan data kalau request memakai header mirip browser lengkap (`Accept`, `Sec-Fetch-*`): `xig_polaris_media.if_not_gated_logged_out` di `<script type="application/json" data-sjs>`. Metadata: penulis, caption, tipe, statistik, musik, thumbnail. Media langsung: `video`/`videos[]` (MP4 progresif dari `video_versions[]`), `audio`/`audioInfo` (AAC `audio/mp4` dari `video_dash_manifest`), `videoQualities[]` (DASH 1080p–240p, video-only), `image` (kandidat `image_versions2.candidates` terbesar), `slides[]` untuk carousel (foto: `image`; video: `video`, `videoQualities`, plus `audio` kalau ada). Story/highlight tidak didukung tanpa login (`/stories/...` redirect 302 ke `/accounts/login/`, API `reels_media` kosong tanpa session). Mode: `info`, `download`. Terakhir diuji: 2026-12-29.
+- `downloader/wink.js` — cloud Wink (`https://vesdk.meitu.com`, app `com.meitu.wink` 3.24.5) untuk HD/enhance video & foto, tanpa akun. Signature `sig`/`sigTime`/`sigVersion` direplikasi dari `libnativeff.so` (MD5 `path + sorted(values) + secret(clientId) + sigTime`, lalu nibble swap tiap byte hex). Upload via `GET strategy.app.meitudata.com/upload/policy` → Qiniu multipart, lalu `POST /meitu_ai/delivery` dan poll `GET /meitu_ai/query`. `hd`/`enhance`: AI repair level 1-4 (`type` 22 video / 23 foto; level 4 AI UHD 54/55 `classical=1`). `feature`: fitur cloud terpisah (`quality-hd`, `super-res` gear 1080p/2k/4k/8k, `ai-uhd`, `portrait-enhance`, `color-enhance`, `old-photo-restore`, `denoise-video`, `frame-interpolation`, `cutout`, dll). `features`: daftar fitur. `query <msg_id>`: cek task. Input file lokal atau URL. Mode: `hd`, `enhance`, `feature`, `features`, `query`. Terakhir diuji: 2026-12-29.
 
 ### check
 
@@ -160,6 +161,13 @@ node downloader/instagram.js download "https://www.instagram.com/p/Dgw7WXsFDGt/"
 node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
 node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
 node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out
+
+node downloader/wink.js hd /tmp/opencode/test.mp4 1
+node downloader/wink.js enhance /tmp/opencode/test.jpg 2
+node downloader/wink.js feature /tmp/opencode/test.jpg super-res 2k
+node downloader/wink.js feature /tmp/opencode/test.mp4 denoise-video
+node downloader/wink.js features
+node downloader/wink.js query <msg_id>
 
 node proxy/webshare.js loop 3 webshare-out
 node proxy/webshare.js reg webshare-out
