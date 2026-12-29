@@ -2,8 +2,8 @@
 
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
-`check/bsu.js` yang memakai `z2captcha` (camoucat) untuk Turnstile, dan
-`komik/manhwadesu.js` yang memakai `z2captcha` untuk clearance Cloudflare UAM.
+`check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, dan `proxy/rayobyte.js`
+yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 
 ## Kategori
 
@@ -15,7 +15,7 @@ Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `dev/` | Platform developer/tool — snippet kode, API publik |
-| `proxy/` | Klaim/kelola proxy gratis (Webshare — regis, login, klaim, pisah used/unused) |
+| `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
 Kategori dibuat hanya kalau ada isinya.
@@ -99,6 +99,18 @@ Kategori dibuat hanya kalau ada isinya.
   Mode: `loop [cycles] [outDir]` (siklus regis+login → klaim → pakai 1 proxy → ulangi), `reg [outDir]`,
   `use [n] [outDir]`, `list [outDir]`.
 
+- `proxy/rayobyte.js` — daftar + verifikasi email + login Rayobyte, ambil free trial 10 MB (residential, rotating ISP,
+  rotating DC, web unblocker), pisahkan `used` / `unused`. Register lewat `app.rayobyte.com/auth/register`: sitekey
+  Turnstile dari `GET /api/auth/turnstile/config`, token dijawab `z2captcha` lalu disuntik ke halaman, camoufox
+  membuat `fpRequestId` + `browserProof` untuk `POST /api/users/signup-alt`. Email dari dispose.lol (outlook, Turnstile
+  `z2captcha`), verifikasi lewat link di email, login lewat `/auth/login` (`POST /api/users/login` → token Bearer), lalu
+  `GET /api/users/info` memberi `proxyHost`, `proxyPass`, `login`, dan `secondaryServices` (`dc`, `isp`, `wu`). Free trial
+  dihitung per-IP: bila akun dibalas `trialVariant: "excluded"`, script otomatis mencoba daftar lewat proxy SOCKS5 publik
+  (hanya untuk jalur daftar) sampai dapat akun eligible. Proxy diuji lewat ipify / ipinfo (wu pakai TLS MITM, `-k`).
+  Kredensial: residential `login` port 8000, isp `<login>-isp` port 8000, dc `<login>-dc` port 8000, wu `<login>-wu` port 9000,
+  host `la.residential.rayobyte.com`. State + daftar proxy disimpan di `<outDir>`: `used.txt`, `unused.txt`, `state.json`, `accounts.json`.
+  Mode: `loop [cycles] [outDir]`, `reg [outDir]`, `use [n] [outDir]`, `list [outDir]`.
+
 ### dev
 
 - `dev/codeku.js` — CodeShare codeku.zarofficial.me.
@@ -142,6 +154,11 @@ node proxy/webshare.js loop 3 webshare-out
 node proxy/webshare.js reg webshare-out
 node proxy/webshare.js use 2 webshare-out
 node proxy/webshare.js list webshare-out
+
+node proxy/rayobyte.js loop 3 rayobyte-out
+node proxy/rayobyte.js reg rayobyte-out
+node proxy/rayobyte.js use 2 rayobyte-out
+node proxy/rayobyte.js list rayobyte-out
 
 node check/bsu.js info bsu-out
 node check/bsu.js cek 3201010101010001 bsu-out
