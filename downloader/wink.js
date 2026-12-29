@@ -419,12 +419,10 @@ function isUrl(input) {
 
 async function readInput(input) {
   if (isUrl(input)) {
-    const res = await fetch(input, { headers: { Range: 'bytes=0-1048575' }, signal: AbortSignal.timeout(60000) })
+    const res = await fetch(input, { signal: AbortSignal.timeout(120000) })
     if (!res.ok) throw new Error('gagal ambil media: HTTP ' + res.status)
     const buf = Buffer.from(await res.arrayBuffer())
-    const rangeTotal = res.headers.get('content-range')
-    const total = rangeTotal ? Number(rangeTotal.split('/').pop()) : Number(res.headers.get('content-length') || buf.length)
-    return { buf, size: total || buf.length }
+    return { buf, size: buf.length }
   }
   if (!fs.existsSync(input)) throw new Error('file tidak ditemukan: ' + input)
   const buf = fs.readFileSync(input)
@@ -441,20 +439,27 @@ function guessMime(filename, media) {
   return 'video/mp4'
 }
 
+function fileNameOf(input, media) {
+  if (isUrl(input)) {
+    try {
+      const name = decodeURIComponent(new URL(input).pathname.split('/').pop() || '')
+      if (name && /\.[a-z0-9]+$/i.test(name)) return name
+    } catch {}
+  } else {
+    const name = input.split('/').pop()
+    if (name) return name
+  }
+  return media.kind === 'photo' ? 'photo.jpg' : 'video.mp4'
+}
+
 async function prepareSource(input, expectedKind) {
   if (!input || typeof input !== 'string') throw new Error('input file atau URL wajib diisi')
-  if (isUrl(input)) {
-    const probe = await readInput(input)
-    const probed = inspectMedia(probe.buf)
-    const kind = expectedKind || (probed.kind === 'video' ? 'video' : 'photo')
-    return { sourceUrl: input, media: { kind, mime: probed.mime, width: probed.width, height: probed.height, size: probe.size, duration: probed.duration, fps: probed.fps, frames: probed.frames, orientation_tag: probed.orientation_tag }, upload: null, data: probe.buf }
-  }
   const data = await readInput(input)
   const media = inspectMedia(data.buf)
   if (!media.kind) throw new Error('format media tidak didukung: ' + input)
   if (expectedKind && media.kind !== expectedKind) throw new Error(`input bukan ${expectedKind}: ${input}`)
-  const filename = input.split('/').pop()
-  const mime = guessMime(filename, media)
+  const filename = fileNameOf(input, media)
+  const mime = media.mime || guessMime(filename, media)
   const up = await uploadBuffer(data.buf, filename, mime, media)
   return { sourceUrl: up.url, media, upload: up, data: data.buf }
 }
