@@ -2,8 +2,8 @@
 
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
-`film/lk21official.js`, `check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, dan `proxy/rayobyte.js`
-yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
+`film/lk21official.js`, `check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, `proxy/rayobyte.js`,
+dan `ai/unlimitedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 
 ## Kategori
 
@@ -14,7 +14,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 | `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive, Instagram) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
-| `ai/` | AI — asisten AI TikTok Tako (API mobile) |
+| `ai/` | AI — asisten AI TikTok Tako (API mobile), Unlimited AI (web app AIPKit, banyak model) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `search/` | Pencarian media sosial (Threads, X/Twitter, Reddit) |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
@@ -113,6 +113,8 @@ Kategori dibuat hanya kalau ada isinya.
 ### ai
 
 - `ai/tako.js` — CLI interaktif Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Butuh sibling `tiktok.js` (login web TikTok) dan modul `z2captcha`. `node ai/tako.js` tanpa argumen: kalau belum ada sesi valid di `cookie.json`, minta email + password (hidden), kirim kode verifikasi lewat `tiktok.js login <email> <password> wait`, tulis kode ke `.tiktok-login-code`, tunggu login selesai, lalu simpan sesi `.tiktok-state.json` ke `cookie.json` dan minta jalankan ulang; kalau sesi ada, masuk chat loop `Tako>` (ketik `exit`/`quit` keluar). Stream jawaban dari `POST /aweme/v1/tako/op/stream/` di `api16-normal-c-useast1a.tiktokv.com`; kalau stream terpotong, fallback ambil jawaban tersimpan dari `GET /aweme/v1/tako/conversation/message/list/?sort=1`. Mode command: `ask <pertanyaan> [conversation_id]`, `history [conversation_id] [count]`, `newConversation`, `login <email> <password> [code]`. Terakhir diuji: 2026-12-29.
+
+- `ai/unlimitedai.js` — Unlimited AI (`https://unlimitedai.org`, app Android/Play Store `com.unlimitedai.org`, WebView wrapper situs WordPress + plugin AIPKit `gpt3-ai-content-generator-premium`). Butuh modul `z2captcha`: buka `https://unlimitedai.org/chat/` (Cloudflare UAM), baca konfigurasi bot dari `.aipkit_chat_container`, selesaikan Turnstile (`sitekey 0x4AAAAAACs2V1MEEG9nJrLT`, action `uai_guest_chat`) lalu `POST /wp-admin/admin-ajax.php` action `uai_cfsp_pass`; chat via `aipkit_cache_sse_message` → stream SSE `GET aipkit_frontend_chat_stream` (`data: {"delta":"..."}`, event `done`). 8 model: ChatGPT 6 luna (OpenAI), Claude, Gemini, Meta: Llama 4 Maverick, DeepSeek, Perplexity Sonar, Xai, Qwen 3 30B A3B (OpenRouter). Xai ditolak untuk tamu ("Access disabled for guests."); generator gambar/musik/video butuh login akun jadi tidak termasuk. Mode: `info`, `chat <model> <pesan>` (model boleh nama, potongan nama, atau botId; nama berspasi pakai tanda kutip). Terakhir diuji: 2026-12-29.
 
 ### proxy
 
@@ -241,6 +243,10 @@ node ai/tako.js history default 20
 node ai/tako.js history T_7717155040074597428_1 20
 node ai/tako.js newConversation
 node ai/tako.js login <email> <password> [code]
+
+node ai/unlimitedai.js info
+node ai/unlimitedai.js chat claude "Halo, siapa kamu?"
+node ai/unlimitedai.js chat "ChatGPT 6 luna" "Tulis satu kalimat tentang kopi."
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
