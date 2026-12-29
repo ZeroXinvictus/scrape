@@ -1,12 +1,9 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : instagram.js
+▸ 𝗡𝗮𝗺𝗲 : instagram.js — downloader + scraper link Instagram: info, video, audio, foto, carousel
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://www.instagram.com
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
-✦ 𝗡𝗼𝘁𝗲 : Halaman post publik (`/<p|reel>/<shortcode>/`) baru mengembalikan data kalau header mirip browser
-  lengkap (`Accept`, `Sec-Fetch-*`). Data ada di `<script type="application/json" data-sjs>` →
-  `xig_polaris_media.if_not_gated_logged_out` (`image_versions2.candidates`, `video_versions[]`,
-  `video_dash_manifest`, `carousel_media[]`). Tanpa login, tanpa dependensi npm. Jangan hapus wm
+✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - info <url>                 — metadata post (author, caption, tipe, statistik, musik)
