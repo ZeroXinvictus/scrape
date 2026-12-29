@@ -3,6 +3,7 @@
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://app.rayobyte.com
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : daftar + verifikasi email + login Rayobyte, ambil free trial 10 MB (residential, rotating ISP, rotating DC, web unblocker), pisah used/unused
 ✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
