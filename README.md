@@ -14,7 +14,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 | `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive, Instagram) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
-| `search/` | Pencarian — API mobile/pencarian (TikTok Tako) |
+| `ai/` | AI — asisten AI TikTok Tako (API mobile) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
@@ -96,9 +96,9 @@ Kategori dibuat hanya kalau ada isinya.
   in-process via `WebAssembly` lalu submit `/.within.website/x/cmd/anubis/api/pass-challenge`.
   Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
 
-### search
+### ai
 
-- `search/tiktok_tako.js` — CLI interaktif Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Butuh sibling `tiktok.js` (login web TikTok) dan modul `z2captcha`. `node search/tiktok_tako.js` tanpa argumen: kalau belum ada sesi valid di `cookie.json`, minta email + password (hidden), kirim kode verifikasi lewat `tiktok.js login <email> <password> wait`, tulis kode ke `.tiktok-login-code`, tunggu login selesai, lalu simpan sesi `.tiktok-state.json` ke `cookie.json` dan minta jalankan ulang; kalau sesi ada, masuk chat loop `Tako>` (ketik `exit`/`quit` keluar). Stream jawaban dari `POST /aweme/v1/tako/op/stream/` di `api16-normal-c-useast1a.tiktokv.com`; kalau stream terpotong, fallback ambil jawaban tersimpan dari `GET /aweme/v1/tako/conversation/message/list/?sort=1`. Mode command: `ask <pertanyaan> [conversation_id]`, `history [conversation_id] [count]`, `newConversation`, `login <email> <password> [code]`. Terakhir diuji: 2026-12-29.
+- `ai/tako.js` — CLI interaktif Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Butuh sibling `tiktok.js` (login web TikTok) dan modul `z2captcha`. `node ai/tako.js` tanpa argumen: kalau belum ada sesi valid di `cookie.json`, minta email + password (hidden), kirim kode verifikasi lewat `tiktok.js login <email> <password> wait`, tulis kode ke `.tiktok-login-code`, tunggu login selesai, lalu simpan sesi `.tiktok-state.json` ke `cookie.json` dan minta jalankan ulang; kalau sesi ada, masuk chat loop `Tako>` (ketik `exit`/`quit` keluar). Stream jawaban dari `POST /aweme/v1/tako/op/stream/` di `api16-normal-c-useast1a.tiktokv.com`; kalau stream terpotong, fallback ambil jawaban tersimpan dari `GET /aweme/v1/tako/conversation/message/list/?sort=1`. Mode command: `ask <pertanyaan> [conversation_id]`, `history [conversation_id] [count]`, `newConversation`, `login <email> <password> [code]`. Terakhir diuji: 2026-12-29.
 
 ### proxy
 
@@ -201,13 +201,13 @@ node mail/lore.js inbox lkml lore-out
 node mail/lore.js search lkml hashx lore-out
 node mail/lore.js raw lkml "<message-id>" lore-out
 
-node search/tiktok_tako.js
-node search/tiktok_tako.js ask "what is 2+2?"
-node search/tiktok_tako.js ask "what is 9+1?" T_7717155040074597428_1
-node search/tiktok_tako.js history default 20
-node search/tiktok_tako.js history T_7717155040074597428_1 20
-node search/tiktok_tako.js newConversation
-node search/tiktok_tako.js login <email> <password> [code]
+node ai/tako.js
+node ai/tako.js ask "what is 2+2?"
+node ai/tako.js ask "what is 9+1?" T_7717155040074597428_1
+node ai/tako.js history default 20
+node ai/tako.js history T_7717155040074597428_1 20
+node ai/tako.js newConversation
+node ai/tako.js login <email> <password> [code]
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
@@ -221,6 +221,6 @@ error berbentuk `{ "ok": false, "error": "..." }` dengan exit code 1.
 
 ## Menambah scrape
 
-1. Tentukan kategorinya: `film/`, `komik/`, `downloader/`, `check/`, `mail/`, `dev/`, `search/`, atau buat kategori baru kalau tipenya belum ada.
+1. Tentukan kategorinya: `film/`, `komik/`, `downloader/`, `check/`, `mail/`, `dev/`, `ai/`, atau buat kategori baru kalau tipenya belum ada.
 2. Simpan scraper di `<kategori>/<nama>.js` — nama sesuai target, contoh `layarkaca21.js`.
 3. Tambahkan satu baris di bagian Isi di atas.
