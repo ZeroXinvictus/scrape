@@ -73,6 +73,8 @@ Kategori dibuat hanya kalau ada isinya.
   ke `out:<dir>` (default `gdrive-out`). Google Docs/Sheets/Slides diekspor docx/xlsx/pptx. Folder belum didukung.
   Mode: `info`, `link`, `download` (`out:<dir>`, `name:<file>`).
 
+- `downloader/ssstik.js` — [downloaderssstik](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
+
 ### check
 
 - `check/bsu.js` — bsu.kemnaker.go.id (Bantuan Subsidi Upah 2026).
@@ -146,6 +148,7 @@ node downloader/tiktok.js download 7106594312292453675 quality:1080 out:tiktok-o
 node downloader/tiktok.js download 7106594312292453675 audio out:tiktok-out
 node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" out:tiktok-out
 
+node downloader/ssstik.js download "https://vt.tiktok.com/ZSt6cUBLB/"
 node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
 node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
 node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out
