@@ -2,7 +2,8 @@
 ▸ 𝗡𝗮𝗺𝗲 : x.js
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://x.com
-▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://xcopy.uk
+▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : scraper pencarian X/Twitter lewat Nitter: tweet, penulis, teks, media, statistik, pagination
 ✦ 𝗡𝗼𝘁𝗲 : Pencarian X/Twitter lewat frontend Nitter xcopy.uk karena x.com/search butuh login; error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
