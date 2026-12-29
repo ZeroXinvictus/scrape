@@ -3,8 +3,8 @@
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://www.linkedin.com
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
-▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : Scraper pencarian lowongan LinkedIn tanpa login lewat guest API: judul, perusahaan, lokasi, tanggal posting, logo, tautan; detail lowongan dengan kriteria dan deskripsi
-✦ 𝗡𝗼𝘁𝗲 : Pencarian publik LinkedIn tanpa login hanya membuka lowongan (guest API); pencarian orang/perusahaan butuh login; error fix sendiri – don't delete the watermark
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : Scraper pencarian lowongan LinkedIn tanpa login: judul, perusahaan, lokasi, tanggal, logo, url; detail dengan kriteria dan deskripsi
+✦ 𝗡𝗼𝘁𝗲 : Pencarian lowongan via guest API; error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - search <query> [location] [page]
