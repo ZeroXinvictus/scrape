@@ -16,6 +16,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `ai/` | AI — asisten AI TikTok Tako (API mobile) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
+| `search/` | Pencarian media sosial (Threads, X/Twitter, Reddit) |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
@@ -144,6 +145,12 @@ Kategori dibuat hanya kalau ada isinya.
 
 - `dev/googleplay.js` — scraper listing aplikasi Google Play (`https://play.google.com/store/apps/details?id=<package>` atau package id langsung). Data di `AF_initDataCallback` (`ds:5` detail, `ds:9` rating, `ds:10` review, `ds:8` aplikasi terkait). Tanpa login, tanpa dependensi npm. `info`: judul, deskripsi + `sections` + `enhance` (bagian enhancer), developer/kontak, kategori, rating + breakdown, install, rating konten, iklan, in-app purchase, harga, rilis, update, versi, Android min/target, ikon, header, screenshot, izin, data safety. `reviews`: review terbaru (rating, teks, tanggal, versi app, balasan developer). `similar`: aplikasi terkait. Mode: `info`, `reviews`, `similar`. Terakhir diuji: 2026-12-29.
 
+### search
+
+- [`search/threads.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/threads.js) — Threads (`https://www.threads.com/search?q=<query>`) tanpa login, tanpa dependensi npm. Hasil SSR ada di JSON `<script data-sjs>` (objek `searchResults.edges`) pada HTML; butuh header mirip browser lengkap. Field: id, code, author (username, name, verified, avatar), text (caption / text_fragments), url, createdAt, likes, replies, reposts, quotes, shares, isReply, media (image/video), plus `hasNextPage`/`nextCursor`. Mode: `search <query>`. Terakhir diuji: 2026-12-29.
+- [`search/x.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/x.js) — X/Twitter search lewat frontend Nitter `https://xcopy.uk` (pencarian resmi x.com tanpa login diblokir), tanpa dependensi npm. Parse `div.timeline-item`: id, author (username, name, avatar), text, url x.com, nitterUrl, createdAt, replies, retweets, likes, views, media (image/video); pagination `.show-more a` cursor. Filter: `tweets`, `top`, `media`. Mode: `search <query> [page] [filter]`. Terakhir diuji: 2026-12-29.
+- [`search/reddit.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/reddit.js) — Pencarian Reddit lewat arsip PullPush (`https://api.pullpush.io/reddit/search/submission/`) karena Reddit tanpa login diblokir, tanpa dependensi npm. Field: id, title, text (selftext), author, subreddit, subredditUrl, url permalink, link, domain, createdAt, score, upvoteRatio, comments, over18, isSelf, flair, thumbnail; pagination internal via `before` untuk limit > 100, retry 3x saat timeout/5xx. Sort: `new`, `top`, `comments`. Mode: `search <query> [limit] [subreddit] [sort]`. Terakhir diuji: 2026-12-29.
+
 ## Cara pakai
 
 ```bash
@@ -235,6 +242,13 @@ node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.m
 node dev/googleplay.js info com.meitu.wink
 node dev/googleplay.js reviews com.meitu.wink 5
 node dev/googleplay.js similar com.meitu.wink
+
+node search/threads.js search openai
+node search/x.js search openai
+node search/x.js search openai 2 media
+node search/reddit.js search openai 25
+node search/reddit.js search "ai agent" 10 programming top
+node search/reddit.js search openai 5 OpenAI new
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
