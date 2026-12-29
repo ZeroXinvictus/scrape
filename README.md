@@ -14,6 +14,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 | `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive, Instagram) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
+| `search/` | Pencarian — API mobile/pencarian (TikTok Tako) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
@@ -97,7 +98,7 @@ Kategori dibuat hanya kalau ada isinya.
 
 ### search
 
-- `search/tiktok_tako.js` — API mobile Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) di `api16-normal-useast5.tiktokv.us` build `android-48.1.3`. Tanpa login: konfigurasi nav bar, action bar, plus panel, daftar template, feature, inbox, onboarding, landing page. Chat/op/stream login-gated (dibalas `Login expired`). Mode: `nav`, `actions`, `plus`, `templates`, `feature`, `inbox`, `onboarding`, `landing <keyword>`. Terakhir diuji: 2026-12-29.
+- `search/tiktok_tako.js` — API mobile Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Chat/percakapan/profil pakai cookie sesi web TikTok dari `/home/boxd/.config/opencode/.tiktok-state.json` di host `api16-normal-c-alisg.tiktokv.com` (idc mengikuti cookie `tt-target-idc`); konfigurasi publik (nav, action bar, plus panel, template, feature, inbox, onboarding, landing page) tanpa login. Mode: `chat <pertanyaan> [conversation_id]`, `conversations [count]`, `history [conversation_id] [count] [cursor]`, `profile`, `new`, `nav`, `actions [aigc_version]`, `plus [aigc_version]`, `templates [tab_id] [cursor]`, `feature [features]`, `inbox [cursor] [count]`, `onboarding [component_type]`, `landing <keyword>`. Terakhir diuji: 2026-12-29.
 
 ### proxy
 
@@ -200,6 +201,13 @@ node mail/lore.js inbox lkml lore-out
 node mail/lore.js search lkml hashx lore-out
 node mail/lore.js raw lkml "<message-id>" lore-out
 
+node search/tiktok_tako.js chat "who won the 2022 world cup?"
+node search/tiktok_tako.js chat "who is mrbeast on tiktok"
+node search/tiktok_tako.js chat "what is 2+2?" T_7717155040074597428_1
+node search/tiktok_tako.js conversations 5
+node search/tiktok_tako.js history T_7717155040074597428_1 20 0
+node search/tiktok_tako.js profile
+node search/tiktok_tako.js new
 node search/tiktok_tako.js nav
 node search/tiktok_tako.js actions
 node search/tiktok_tako.js plus
@@ -221,6 +229,6 @@ error berbentuk `{ "ok": false, "error": "..." }` dengan exit code 1.
 
 ## Menambah scrape
 
-1. Tentukan kategorinya: `film/`, `komik/`, `downloader/`, `check/`, `mail/`, `dev/`, atau buat kategori baru kalau tipenya belum ada.
+1. Tentukan kategorinya: `film/`, `komik/`, `downloader/`, `check/`, `mail/`, `dev/`, `search/`, atau buat kategori baru kalau tipenya belum ada.
 2. Simpan scraper di `<kategori>/<nama>.js` — nama sesuai target, contoh `layarkaca21.js`.
 3. Tambahkan satu baris di bagian Isi di atas.
