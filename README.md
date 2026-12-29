@@ -94,7 +94,7 @@ Kategori dibuat hanya kalau ada isinya.
 
 - `proxy/webshare.js` — daftar + login Webshare pakai email dispose.lol (outlook, Turnstile z2captcha), klaim 10 proxy
   gratis, lalu pakai (tes via ipify) dan pisahkan `used` / `unused`. Register lewat `dashboard.webshare.io/register`
-  (reCAPTCHA invisible dijawab vision pakai `baseVision` + `apikey` router zurihost), token dari `POST /register/` dipakai ke
+  (reCAPTCHA invisible dijawab vision; isi sendiri `baseVision`, `apikey`, `visionModel` di atas file), token dari `POST /register/` dipakai ke
   `proxy.webshare.io/api/v2` (`profile/`, `subscription/plan/`, `proxy/list/`). State + daftar proxy disimpan di `<outDir>`: `used.txt`, `unused.txt`, `state.json`, `accounts.json`.
   Mode: `loop [cycles] [outDir]` (siklus regis+login → klaim → pakai 1 proxy → ulangi), `reg [outDir]`,
   `use [n] [outDir]`, `list [outDir]`.

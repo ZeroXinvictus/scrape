@@ -6,7 +6,7 @@
 ✦ 𝗡𝗼𝘁𝗲 : Register lewat dashboard.webshare.io/register (reCAPTCHA invisible dijawab vision), email dari
   dispose.lol (outlook, butuh Turnstile z2captcha), lalu token dari POST /register/ dipakai ke
   proxy.webshare.io/api/v2 (profile, subscription/plan, proxy/list). Proxy hasil klaim diuji lewat ipify
-  (dipakai) lalu dipindah dari unused.txt ke used.txt. Vision pakai baseVision + apikey (router zurihost).
+  (dipakai) lalu dipindah dari unused.txt ke used.txt. Vision pakai baseVision + apikey + visionModel (isi sendiri di atas file).
   Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
@@ -48,11 +48,13 @@ function loadZ2() {
   throw new Error('z2captcha tidak ditemukan; install modul z2captcha (npm i z2captcha)');
 }
 
-const baseVision = 'https://router.zurihost.cloud/v1';
-const apikey = 'sk-a92942abb4afb360-rlgidf-d01813d0';
-const visionModel = 'cbai/deepseek-v4.1-flash';
+// isi sendiri: endpoint vision (OpenAI-compatible), API key, dan nama model
+const baseVision = '';
+const apikey = '';
+const visionModel = '';
 
 function visionConfig() {
+  if (!baseVision || !apikey || !visionModel) throw new Error('isi dulu const baseVision, apikey, visionModel di proxy/webshare.js');
   return { baseUrl: baseVision, apikey, model: visionModel };
 }
 
