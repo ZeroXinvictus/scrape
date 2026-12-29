@@ -73,7 +73,7 @@ Kategori dibuat hanya kalau ada isinya.
   ke `out:<dir>` (default `gdrive-out`). Google Docs/Sheets/Slides diekspor docx/xlsx/pptx. Folder belum didukung.
   Mode: `info`, `link`, `download` (`out:<dir>`, `name:<file>`).
 
-- `downloader/ssstik.js` — [downloaderssstik](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
+- [`downloader/ssstik.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) — ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
 
 ### check
 
