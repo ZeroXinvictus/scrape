@@ -108,9 +108,11 @@ Kategori dibuat hanya kalau ada isinya.
   Turnstile dari `GET /api/auth/turnstile/config`, token dijawab `z2captcha` lalu disuntik ke halaman, camoufox
   membuat `fpRequestId` + `browserProof` untuk `POST /api/users/signup-alt`. Email dari dispose.lol (outlook, Turnstile
   `z2captcha`), verifikasi lewat link di email, login lewat `/auth/login` (`POST /api/users/login` → token Bearer), lalu
-  `GET /api/users/info` memberi `proxyHost`, `proxyPass`, `login`, dan `secondaryServices` (`dc`, `isp`, `wu`). Free trial
-  dihitung per-IP: bila akun dibalas `trialVariant: "excluded"`, script otomatis mencoba daftar lewat proxy SOCKS5 publik
-  (hanya untuk jalur daftar) sampai dapat akun eligible. Proxy diuji lewat ipify / ipinfo (wu pakai TLS MITM, `-k`).
+  `GET /api/users/info` memberi `proxyHost`, `proxyPass`, `login`, dan `secondaryServices` (`dc`, `isp`, `wu`). Verifikasi
+  email menangani link redirect biasa maupun halaman Auth0 (form `state` + `POST`). Free trial dihitung per-IP: bila akun
+  dibalas `trialVariant: "excluded"`, script otomatis mencoba daftar lewat proxy publik SOCKS5/HTTP dari beberapa daftar
+  (hanya untuk jalur daftar) sampai dapat akun eligible; daftar, verifikasi, login, dan tes proxy di-retry otomatis
+  (proxy baru aktif beberapa saat setelah akun dibuat). Proxy diuji lewat ipify / ipinfo (`wu` pakai TLS MITM, `-k`).
   Kredensial: residential `login` port 8000, isp `<login>-isp` port 8000, dc `<login>-dc` port 8000, wu `<login>-wu` port 9000,
   host `la.residential.rayobyte.com`. State + daftar proxy disimpan di `<outDir>`: `used.txt`, `unused.txt`, `state.json`, `accounts.json`.
   Mode: `loop [cycles] [outDir]`, `reg [outDir]`, `use [n] [outDir]`, `list [outDir]`.

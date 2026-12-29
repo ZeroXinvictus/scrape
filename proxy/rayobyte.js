@@ -35,9 +35,18 @@ const disposeRemote = `${disposeBase}/_app/remote/1i1fsx0`;
 const disposeSitekey = '0x4AAAAAADIVYc8ZvYOIz-Bc';
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const dropmailDomains = ['@mailpwr.com', '@freeml.net', '@spymail.one', '@emltmp.com','@emlpro.com', '@emlhub.com', '@yomail.info'];
-const publicProxyListUrl = 'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt';
+const publicProxyListUrls = [
+  { url: 'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt', prefix: '' },
+  { url: 'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt', prefix: '' },
+  { url: 'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt', prefix: 'socks5://' },
+  { url: 'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt', prefix: 'http://' },
+  { url: 'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt', prefix: 'socks5://' },
+  { url: 'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt', prefix: 'http://' },
+];
 const defaultOutDir = 'rayobyte-out';
-const maxTrialAttempts = 4;
+const maxTrialAttempts = 12;
+const maxRegisterAttempts = 2;
+const maxProxyTestAttempts = 5;
 const timeoutMs = 90000;
 
 function fail(message) {
@@ -286,7 +295,7 @@ async function disposeInbox() {
     const once = await mail.getMailboxInfoOnce().catch(() => null);
     if (once && once.mailboxKey) { info = { address: once.address || info.address, mailboxKey: once.mailboxKey }; break; }
   }
-  if (!info.address) throw new Error('gagal membuat mailbox dispose');
+  if (!info.address || !info.mailboxKey) throw new Error('gagal membuat mailbox dispose');
   return { mail, ...info };
 }
 
@@ -307,20 +316,38 @@ function curlText(url, proxy, timeoutSec = 8, insecure = false) {
   });
 }
 
+function curlStatus(url, proxy, timeoutSec = 12) {
+  return new Promise((resolve) => {
+    execFile('curl', ['-sS', '-m', String(timeoutSec), '-A', userAgent, '-o', '/dev/null', '-w', '%{http_code}', '-x', proxy, url], { timeout: (timeoutSec + 3) * 1000, encoding: 'utf8' }, (err, stdout) => {
+      if (err) return resolve(null);
+      resolve(String(stdout || '').trim());
+    });
+  });
+}
+
 async function pickPublicProxy() {
-  const res = await fetch(publicProxyListUrl, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(30000) });
-  if (!res.ok) throw new Error(`daftar proxy publik HTTP ${res.status}`);
-  const text = await res.text();
-  const all = text.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^socks5:\/\//.test(s));
+  const seen = new Set();
+  for (const source of publicProxyListUrls) {
+    const res = await fetch(source.url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(30000) }).catch(() => null);
+    if (!res || !res.ok) continue;
+    const text = await res.text();
+    for (const line of text.split(/\r?\n/)) {
+      const s = line.trim();
+      if (/^(socks5|http):\/\//.test(s)) seen.add(s);
+      else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(s) && source.prefix) seen.add(source.prefix + s);
+    }
+  }
+  const all = [...seen];
+  if (!all.length) throw new Error('daftar proxy publik tidak tersedia');
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [all[i], all[j]] = [all[j], all[i]];
   }
-  const candidates = all.slice(0, 150);
+  const candidates = all.slice(0, 300);
   for (let i = 0; i < candidates.length; i += 40) {
     const batch = candidates.slice(i, i + 40);
-    const results = await Promise.all(batch.map(async (proxy) => ({ proxy, ip: await curlText('https://api.ipify.org', proxy, 6) })));
-    const hit = results.find((r) => r.ip);
+    const results = await Promise.all(batch.map(async (proxy) => ({ proxy, code: await curlStatus(`${baseUrl}/auth/register`, proxy, 12) })));
+    const hit = results.find((r) => r.code && /^[23]/.test(r.code));
     if (hit) return hit.proxy;
   }
   throw new Error('tidak ada proxy publik yang hidup');
@@ -384,7 +411,8 @@ async function signupOnce(proxy) {
     let data = null;
     try { data = JSON.parse(signup.body); } catch {}
     if (signup.status !== 200 || !data || data.status !== 'SUCCESS') {
-      throw new Error(`signup HTTP ${signup.status}: ${signup.body.slice(0, 160)}`);
+      const detail = data && data.error ? data.error : signup.body.slice(0, 160);
+      throw new Error(`signup HTTP ${signup.status}: ${detail}`);
     }
     return { inbox, password, trialVariant: data.trialVariant || null, proxy };
   } finally {
@@ -392,8 +420,25 @@ async function signupOnce(proxy) {
   }
 }
 
+function cookieHeader(jar) {
+  return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+}
+
+async function fetchWithCookies(jar, url, init = {}) {
+  const headers = { 'User-Agent': userAgent, Accept: 'text/html,application/xhtml+xml', ...(init.headers || {}) };
+  if (jar.size) headers.Cookie = cookieHeader(jar);
+  const res = await fetch(url, { redirect: 'manual', ...init, headers, signal: AbortSignal.timeout(45000) });
+  const setCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  for (const raw of setCookies) {
+    const kv = raw.split(';')[0];
+    const i = kv.indexOf('=');
+    if (i > 0) jar.set(kv.slice(0, i), kv.slice(i + 1));
+  }
+  return res;
+}
+
 async function verifyEmail(inbox, mailboxKey, email) {
-  const deadline = Date.now() + 150000;
+  const deadline = Date.now() + 180000;
   let message = null;
   while (Date.now() < deadline && !message) {
     const list = await inbox.getMessages(mailboxKey).catch(() => null);
@@ -410,11 +455,39 @@ async function verifyEmail(inbox, mailboxKey, email) {
   if (!message) throw new Error(`email verifikasi tidak diterima di ${email}`);
   const links = [...String(message.htmlBody || '').matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
   let verified = false;
-  for (const link of links) {
-    const res = await fetch(link, { headers: { 'User-Agent': userAgent, Accept: 'text/html,application/xhtml+xml' }, redirect: 'follow', signal: AbortSignal.timeout(45000) }).catch(() => null);
-    if (!res) continue;
-    if (/verified=1/.test(res.url)) verified = true;
-    await res.text().catch(() => {});
+  for (const rawLink of links) {
+    const jar = new Map();
+    let url = rawLink;
+    for (let hop = 0; hop < 12 && !verified; hop++) {
+      const res = await fetchWithCookies(jar, url).catch(() => null);
+      if (!res) break;
+      if (/verified=1|[?&]success=true|[?&]code=success/.test(res.url)) {
+        verified = true;
+        await res.text().catch(() => {});
+        break;
+      }
+      const loc = res.headers.get('location');
+      if (loc && res.status >= 300 && res.status < 400) {
+        url = new URL(loc, url).toString();
+        continue;
+      }
+      const body = await res.text().catch(() => '');
+      const stateMatch = body.match(/name="state" value="([^"]*)"/);
+      if (res.status === 200 && stateMatch && /method="POST"/i.test(body)) {
+        const post = await fetchWithCookies(jar, url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: url },
+          body: new URLSearchParams({ state: stateMatch[1], action: 'default' }).toString(),
+        }).catch(() => null);
+        if (post) {
+          const postLoc = post.headers.get('location') || '';
+          const postBody = await post.text().catch(() => '');
+          if (/verified=1|[?&]success=true|[?&]code=success/i.test(postLoc) || /email was verified/i.test(postBody)) verified = true;
+        }
+      }
+      break;
+    }
+    if (verified) break;
   }
   if (!verified) throw new Error('link verifikasi Rayobyte tidak ditemukan di email');
   return true;
@@ -496,23 +569,31 @@ function buildProxies(info) {
   return out;
 }
 
-async function registerAccount() {
+async function registerAccountOnce() {
   const attempts = [];
-  let chosen = await signupOnce(null);
-  attempts.push({ proxy: null, email: chosen.inbox.address, trialVariant: chosen.trialVariant, error: null });
-  if (chosen.trialVariant !== 'trial') {
-    let lastVariant = chosen.trialVariant;
+  let chosen = null;
+  try {
+    chosen = await signupOnce(null);
+    attempts.push({ proxy: null, email: chosen.inbox.address, trialVariant: chosen.trialVariant, error: null });
+  } catch (err) {
+    attempts.push({ proxy: null, email: null, trialVariant: null, error: err.message });
+  }
+  if (!chosen || chosen.trialVariant !== 'trial') {
+    let lastVariant = chosen ? chosen.trialVariant : null;
     let ok = null;
     for (let i = 0; i < maxTrialAttempts && !ok; i++) {
       const proxy = await pickPublicProxy().catch(() => null);
       if (!proxy) continue;
+      process.stderr.write(`[trial ${i + 1}/${maxTrialAttempts}] daftar lewat ${proxy}...\n`);
       let attempt;
       try {
         attempt = await signupOnce(proxy);
       } catch (err) {
+        process.stderr.write(`[trial ${i + 1}/${maxTrialAttempts}] gagal: ${err.message.split('\n')[0]}\n`);
         attempts.push({ proxy, email: null, trialVariant: null, error: err.message });
         continue;
       }
+      process.stderr.write(`[trial ${i + 1}/${maxTrialAttempts}] ${attempt.inbox.address} trialVariant=${attempt.trialVariant}\n`);
       attempts.push({ proxy, email: attempt.inbox.address, trialVariant: attempt.trialVariant, error: null });
       lastVariant = attempt.trialVariant || lastVariant;
       if (attempt.trialVariant === 'trial') ok = attempt;
@@ -522,11 +603,21 @@ async function registerAccount() {
   }
   const email = chosen.inbox.address;
   await verifyEmail(chosen.inbox.mail, chosen.inbox.mailboxKey, email);
-  const login = await loginAccount(email, chosen.password, chosen.proxy);
+  let login = null;
+  let loginError = null;
+  for (let i = 0; i < 3 && !login; i++) {
+    try {
+      login = await loginAccount(email, chosen.password);
+    } catch (err) {
+      loginError = err;
+      await sleep(3000);
+    }
+  }
+  if (!login) throw loginError;
   const info = await fetchAccountInfo(login.token);
   const proxies = buildProxies(info);
-  const active = proxies.filter((p) => p.status === 'ACTIVE');
-  if (!active.length) throw new Error('tidak ada kredensial proxy aktif di akun');
+  const active = proxies;
+  if (!active.length) throw new Error('tidak ada kredensial proxy di akun');
   return {
     email,
     password: chosen.password,
@@ -539,15 +630,36 @@ async function registerAccount() {
   };
 }
 
+async function registerAccount() {
+  let lastError;
+  for (let i = 0; i < maxRegisterAttempts; i++) {
+    try {
+      return await registerAccountOnce();
+    } catch (err) {
+      lastError = err;
+      process.stderr.write(`[daftar gagal ${i + 1}/${maxRegisterAttempts}] ${err.message}\n`);
+      await sleep(2000);
+    }
+  }
+  throw lastError;
+}
+
 async function testProxy(proxy, timeoutSec = 25) {
   const url = proxy.type === 'wu' ? 'https://ipinfo.io/json' : 'https://api.ipify.org?format=json';
-  const out = await curlText(url, proxy.url, timeoutSec, proxy.type === 'wu');
-  if (!out) return { ok: false, error: 'curl gagal / timeout' };
-  try {
-    const data = JSON.parse(out);
-    if (data && data.ip) return { ok: true, ip: data.ip };
-  } catch {}
-  return { ok: false, error: 'respon bukan JSON' };
+  let lastError = 'curl gagal / timeout';
+  for (let i = 0; i < maxProxyTestAttempts; i++) {
+    const out = await curlText(url, proxy.url, timeoutSec, proxy.type === 'wu');
+    if (!out) continue;
+    try {
+      const data = JSON.parse(out);
+      if (data && data.ip) return { ok: true, ip: data.ip };
+      lastError = 'respon bukan JSON';
+    } catch {
+      lastError = 'respon bukan JSON';
+    }
+    await sleep(15000);
+  }
+  return { ok: false, error: lastError };
 }
 
 function statePaths(outDir) {
@@ -742,6 +854,7 @@ async function main() {
         proxies: account.proxies,
         claimedAt: new Date().toISOString(),
       });
+      saveState(outDir, state);
       const used = await useProxies(state, 1);
       saveState(outDir, state);
       summary.push({
