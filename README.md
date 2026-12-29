@@ -11,7 +11,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 |---|---|
 | `film/` | Film — scraper situs film (LK21) |
 | `komik/` | Komik/manhwa — scraper situs baca online |
-| `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive) |
+| `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive, Instagram) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `dev/` | Platform developer/tool — snippet kode, API publik |
@@ -74,6 +74,8 @@ Kategori dibuat hanya kalau ada isinya.
   Mode: `info`, `link`, `download` (`out:<dir>`, `name:<file>`).
 
 - [`downloader/ssstik.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) — ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
+
+- [`downloader/instagram.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/instagram.js) — Instagram downloader (post foto, video/reel, TV, carousel; tanpa dependensi npm). Halaman post publik `/<p|reel>/<shortcode>/` menyajikan data kalau request memakai header mirip browser lengkap (`Accept`, `Sec-Fetch-*`): `xig_polaris_media.if_not_gated_logged_out` di `<script type="application/json" data-sjs>`. Metadata: penulis, caption, tipe, statistik, musik, thumbnail. Media langsung: `video`/`videos[]` (MP4 dari `video_versions[]`), `image` (kandidat `image_versions2.candidates` terbesar), `slides[]` untuk carousel. Mode: `info`, `download`. Terakhir diuji: 2026-12-29.
 
 ### check
 
@@ -149,6 +151,8 @@ node downloader/tiktok.js download 7106594312292453675 audio out:tiktok-out
 node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/7708179715105754398" out:tiktok-out
 
 node downloader/ssstik.js download "https://vt.tiktok.com/ZSt6cUBLB/"
+node downloader/instagram.js info "https://www.instagram.com/reel/DdamuszTEx_/"
+node downloader/instagram.js download "https://www.instagram.com/p/Dgw7WXsFDGt/"
 node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
 node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
 node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out
