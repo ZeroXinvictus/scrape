@@ -1,26 +1,21 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : layarkaca21.js — scraper situs film LK21 (tv14.lk21official.cc): daftar film, kategori, pencarian, detail, player, download
+▸ 𝗡𝗮𝗺𝗲 : layarkaca21.js
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
-▸ 𝗕𝗮𝘀𝗲 𝗡𝗮𝗺𝗲 : tv14.lk21official.cc
+▸ 𝗕𝗮𝘀𝗲 : https://tv14.lk21official.cc
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://tv14.lk21official.cc/
-✦ 𝗡𝗼𝘁𝗲 : Cloudflare UAM ("Just a moment...") di tv14.lk21official.cc dan gudangvape.com (API pencarian).
-  Clearance `cf_clearance` diselesaikan lewat z2captcha (`solve.uam`), di-cache per host di
-  `<tmp>/lk21official-clearance.json` ±20 menit. Listing HTML server-rendered; home halaman 2-5 dari
-  `/loadmore-home/page/<n>`. Pencarian: halaman `/search?s=<q>` hanya shell, hasil asli dari
-  `https://gudangvape.com/search.php?s=<q>&page=<n>` (JSON). Detail `/slug`: metadata, rating, sinopsis,
-  player (iframe langsung), link download (dadadidi.de). Series dialihkan ke dramamu.lk21.de (nontondrama).
-  Jangan hapus wm
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : scraper situs film LK21: daftar film, kategori, pencarian, detail, player, download
+✦ 𝗡𝗼𝘁𝗲 : Cloudflare UAM via z2captcha; clearance cache per host ±20 menit. Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- node layarkaca21.js home [page]                          — film terbaru (halaman 1-5)
-- node layarkaca21.js search <keyword> [page]              — cari film
-- node layarkaca21.js category <slug> [page]               — daftar film per genre (action, drama, horror, dll)
-- node layarkaca21.js country <slug> [page]                — daftar film per negara (usa, japan, south-korea, dll)
-- node layarkaca21.js year <tahun> [page]                  — daftar film per tahun rilis
-- node layarkaca21.js list <populer|rating|latest|release|most-commented> [page] — daftar film urut tertentu
-- node layarkaca21.js detail <slug|url> [selftest]        — detail lengkap: metadata, players, download
-- node layarkaca21.js help                                — bantuan
-- output JSON rapi
+- home
+- search
+- category
+- country
+- year
+- list
+- detail
+- player
+- download
 **/
 'use strict';
 
