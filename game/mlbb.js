@@ -1,15 +1,18 @@
 /**
-▸ 𝖠𝖆𝖺𝖊 : mlbb.js
-▸ 𝗔𝗿𝖊𝖆𝖵𝖊𝖔 : zeprhx
-▸ 𝖥𝖆𝖘𝖊 : https://mobilelegends.com
-▸ 𝖦𝖔𝖘𝖟𝖈𝖊 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
-▸ 𝗗𝖊𝖘𝖐𝖗𝖒𝖑𝖘𝖊 : Bedah protokol Mobile Legends: Bang Bang (com.mobile.legends) dari APK v22.2.38.12584: tabel cmdId, definisi struct SDP (player base info, friend base info, battle info, hero info, card info, visitor/liker, login), endpoint server, dan penyusun request untuk fitur lihat profil/stalk pemain. Codec SDP + handshake login ada di native C# (libcsharp/libfirst/liblogic) yang diunduh saat runtime, bukan di APK; transport diinject lewat createClient({ send }).
-✦ 𝖡𝖔𝖝𝖊 : error fix sendiri – don't delete the watermark
+▸ 𝗡𝗮𝗺𝗲 : mlbb.js
+▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
+▸ 𝗕𝗮𝘀𝗲 : https://mobilelegends.com
+▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : Bedah protokol Mobile Legends: Bang Bang (com.mobile.legends) dari APK v22.2.38.12584: tabel cmdId, definisi struct SDP (player base info, friend base info, battle info, hero info, card info, visitor/liker, login), endpoint server, penyusun request/parser respons untuk fitur lihat profil, search pemain, dan data lainnya. Codec SDP + handshake login ada di native C# (libcsharp/libfirst/liblogic) yang diunduh saat runtime, bukan di APK; transport diinject lewat createClient({ send }).
+✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
-*𝗕𝖎𝖙𝖚𝖗 :*
+*𝗙𝗶𝘁𝘂𝗿 :*
 - cmds [filter]
 - proto <nama>
 - stalk <uid> <zone>
+- search <nama|uid>
+- get <Cmd_CS> [field=value ...]
+- parse <Cmd_SC> <json|file> [full]
 - profile <json|file> [full]
 - endpoints
 - probe <host> <port>
@@ -3918,6 +3921,7 @@ function buildRequest(cmdName, values) {
     if (raw === 'nil' || raw === undefined) def = null
     else if (raw === 'true') def = true
     else if (raw === 'false') def = false
+    else if (String(d.type) === '9' || String(d.type) === '10') def = String(raw).replace(/^"|"$/g, '')
     else if (/^-?\d+(\.\d+)?$/.test(String(raw))) def = Number(raw)
     else if (typeof raw === 'string' && raw.startsWith('"') && raw.endsWith('"')) def = raw.slice(1, -1)
     fields[field] = def
@@ -3991,6 +3995,86 @@ function parseJsonInput(input) {
   return JSON.parse(fs.readFileSync(text, 'utf8'))
 }
 
+function parseValue(raw, field) {
+  if (raw === undefined) return raw
+  if (field) {
+    const type = String(field.type)
+    if (type === '1') return raw === true || raw === 'true' || raw === '1'
+    if (type === '9' || type === '10') return /^-?\d+$/.test(String(raw)) ? String(raw) : raw
+    if (['7', '8', '11', '12'].includes(type)) {
+      const n = Number(raw)
+      if (Number.isNaN(n)) throw new Error('nilai bukan angka: ' + raw)
+      return n
+    }
+    if (type === '13') return String(raw)
+    if (String(raw).startsWith('[') || String(raw).startsWith('{')) return JSON.parse(raw)
+  }
+  if (raw === 'true') return true
+  if (raw === 'false') return false
+  if (/^-?\d+$/.test(String(raw))) return Number(raw)
+  return raw
+}
+
+function normalizeCmdName(cmdName) {
+  const name = String(cmdName)
+  if (name.startsWith('Cmd_')) return name
+  if (data.structs['Cmd_' + name]) return 'Cmd_' + name
+  return name
+}
+
+function getRequest(cmdName, assignments) {
+  const name = normalizeCmdName(cmdName)
+  const proto = getProto(name)
+  const values = {}
+  for (const [key, value] of Object.entries(assignments || {})) {
+    const field = proto.fields.find(f => f.name === key)
+    if (!field) throw new Error('field tidak dikenal: ' + key)
+    values[key] = parseValue(value, field)
+  }
+  const req = buildRequest(name, values)
+  const responseName = name.replace(/_CS$/, '_SC')
+  req.responseProto = responseName
+  req.responseCmdId = data.cmdIds['CmdId_' + responseName.replace(/^Cmd_/, '')] ?? null
+  req.socket = 'Socket_GameServer'
+  return req
+}
+
+function buildSearchRequest(target) {
+  if (target === undefined || String(target).trim() === '') throw new Error('target wajib diisi')
+  const value = String(target).trim()
+  const numeric = /^\d+$/.test(value)
+  const req = getRequest('Cmd_Friend_FindFriends_CS', numeric ? { ulUid: value } : { sName: value })
+  req.note = numeric
+    ? 'cari pemain berdasarkan UID (ulUid)'
+    : 'cari pemain berdasarkan nama (sName)'
+  return req
+}
+
+function parseResponse(cmdName, input, full) {
+  const name = normalizeCmdName(cmdName).replace(/_CS$/, '_SC')
+  const proto = getProto(name)
+  const raw = typeof input === 'object' && input !== null ? input : parseJsonInput(input)
+  if (Array.isArray(raw) || typeof raw !== 'object') throw new Error('payload harus object hasil unpack SDP')
+  const defaults = buildRequest(name, {}).fields
+  const fields = {}
+  let filled = 0
+  for (const field of proto.fields) {
+    if (Object.prototype.hasOwnProperty.call(raw, field.name)) {
+      fields[field.name] = raw[field.name]
+      filled++
+    } else {
+      fields[field.name] = defaults[field.name]
+    }
+  }
+  const unknown = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (!Object.prototype.hasOwnProperty.call(fields, key)) unknown[key] = value
+  }
+  const result = { name, source: proto.source, fieldCount: proto.fields.length, filled, fields, unknown }
+  if (full) result.raw = raw
+  return result
+}
+
 function formatProfile(input, full) {
   const raw = typeof input === 'object' && input !== null ? input : parseJsonInput(input)
   if (Array.isArray(raw) || typeof raw !== 'object') throw new Error('payload harus object hasil unpack SDP')
@@ -4054,12 +4138,39 @@ function formatProfile(input, full) {
       popularity: pick(raw, 'uiLivePopular', 0)
     }
   }
-  const result = { profile, fieldCount: Object.keys(raw).length }
+  const parsed = parseResponse('Cmd_Role_GetPlayerBaseInfo_SC', raw)
+  const result = {
+    profile,
+    fieldCount: parsed.fieldCount,
+    filled: parsed.filled,
+    fields: parsed.fields,
+    unknown: parsed.unknown
+  }
   if (full) result.raw = raw
   return result
 }
 
-const commands = { cmds: listCommands, proto: getProto, stalk: buildStalkRequest, profile: formatProfile, endpoints: () => data.endpoints, probe }
+function getCommand(cmdName, ...pairs) {
+  const assignments = {}
+  for (const pair of pairs) {
+    const index = String(pair).indexOf('=')
+    if (index <= 0) throw new Error('format field=value: ' + pair)
+    assignments[String(pair).slice(0, index)] = String(pair).slice(index + 1)
+  }
+  return getRequest(cmdName, assignments)
+}
+
+const commands = {
+  cmds: listCommands,
+  proto: getProto,
+  stalk: buildStalkRequest,
+  search: buildSearchRequest,
+  get: getCommand,
+  parse: parseResponse,
+  profile: formatProfile,
+  endpoints: () => data.endpoints,
+  probe
+}
 
 async function main([command, ...args]) {
   if (!Object.hasOwn(commands, command)) throw new Error('pakai: ' + Object.keys(commands).join(', '))
@@ -4074,4 +4185,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { commands, listCommands, getProto, buildRequest, buildStalkRequest, formatProfile, createClient, probe, data }
+module.exports = { commands, listCommands, getProto, getRequest, getCommand, buildRequest, buildStalkRequest, buildSearchRequest, parseResponse, formatProfile, createClient, probe, data }
