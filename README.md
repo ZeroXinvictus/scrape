@@ -15,6 +15,7 @@ Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
 | `dev/` | Platform developer/tool — snippet kode, API publik |
+| `proxy/` | Klaim/kelola proxy gratis (Webshare — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
 Kategori dibuat hanya kalau ada isinya.
@@ -89,6 +90,15 @@ Kategori dibuat hanya kalau ada isinya.
   in-process via `WebAssembly` lalu submit `/.within.website/x/cmd/anubis/api/pass-challenge`.
   Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
 
+### proxy
+
+- `proxy/webshare.js` — daftar + login Webshare pakai email dispose.lol (outlook, Turnstile z2captcha), klaim 10 proxy
+  gratis, lalu pakai (tes via ipify) dan pisahkan `used` / `unused`. Register lewat `dashboard.webshare.io/register`
+  (reCAPTCHA invisible dijawab vision dari config opencode), token dari `POST /register/` dipakai ke
+  `proxy.webshare.io/api/v2` (`profile/`, `subscription/plan/`, `proxy/list/`). State + daftar proxy disimpan di `<outDir>`: `used.txt`, `unused.txt`, `state.json`, `accounts.json`.
+  Mode: `loop [cycles] [outDir]` (siklus regis+login → klaim → pakai 1 proxy → ulangi), `reg [outDir]`,
+  `use [n] [outDir]`, `list [outDir]`.
+
 ### dev
 
 - `dev/codeku.js` — CodeShare codeku.zarofficial.me.
@@ -127,6 +137,11 @@ node downloader/tiktok.js download "https://www.tiktok.com/@urmom12338383/photo/
 node downloader/googledrive.js info "https://drive.google.com/file/d/15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa/view?usp=drivesdk"
 node downloader/googledrive.js link 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa
 node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gdrive-out
+
+node proxy/webshare.js loop 3 webshare-out
+node proxy/webshare.js reg webshare-out
+node proxy/webshare.js use 2 webshare-out
+node proxy/webshare.js list webshare-out
 
 node check/bsu.js info bsu-out
 node check/bsu.js cek 3201010101010001 bsu-out
