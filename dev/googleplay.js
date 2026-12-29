@@ -172,10 +172,11 @@ function parseDetail(data, target) {
     height: shot?.[2]?.[1] ?? null,
     url: imageUrl(shot)
   })).filter(shot => shot.url)
-  const permissions = (app[74]?.[2] || []).map(group => ({
-    name: group?.[0] ?? null,
-    descriptions: (group?.[2] || []).map(item => item?.[1]).filter(Boolean),
-    permissions: group?.[3] || []
+  const permissions = (app[74]?.[2] || []).flatMap(group => Array.isArray(group) ? group : []).filter(Array.isArray).map(entry => ({
+    name: entry?.[0] ?? null,
+    icon: imageUrl(entry?.[1]),
+    descriptions: (entry?.[2] || []).map(item => item?.[1]).filter(Boolean),
+    permissions: entry?.[3] || []
   }))
   const dataSafety = (app?.[136]?.[1] || []).map(entry => {
     const label = typeof entry?.[1] === 'string' ? entry[1] : null
