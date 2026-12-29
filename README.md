@@ -153,6 +153,7 @@ Kategori dibuat hanya kalau ada isinya.
 - [`search/threads.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/threads.js) — Threads (`https://www.threads.com/search?q=<query>`) tanpa login, tanpa dependensi npm. Hasil SSR ada di JSON `<script data-sjs>` (objek `searchResults.edges`) pada HTML; butuh header mirip browser lengkap. Field: id, code, author (username, name, verified, avatar), text (caption / text_fragments), url, createdAt, likes, replies, reposts, quotes, shares, isReply, media (image/video), plus `hasNextPage`/`nextCursor`. Mode: `search <query>`. Terakhir diuji: 2026-12-29.
 - [`search/x.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/x.js) — X/Twitter search lewat frontend Nitter `https://xcopy.uk` (pencarian resmi x.com tanpa login diblokir), tanpa dependensi npm. Parse `div.timeline-item`: id, author (username, name, avatar), text, url x.com, nitterUrl, createdAt, replies, retweets, likes, views, media (image/video); pagination `.show-more a` cursor. Filter: `tweets`, `top`, `media`. Mode: `search <query> [page] [filter]`. Terakhir diuji: 2026-12-29.
 - [`search/reddit.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/reddit.js) — Pencarian Reddit lewat arsip PullPush (`https://api.pullpush.io/reddit/search/submission/`) karena Reddit tanpa login diblokir, tanpa dependensi npm. Field: id, title, text (selftext), author, subreddit, subredditUrl, url permalink, link, domain, createdAt, score, upvoteRatio, comments, over18, isSelf, flair, thumbnail; pagination internal via `before` untuk limit > 100, retry 3x saat timeout/5xx. Sort: `new`, `top`, `comments`. Mode: `search <query> [limit] [subreddit] [sort]`. Terakhir diuji: 2026-12-29.
+- [`search/linkedin.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/linkedin.js) — Pencarian lowongan LinkedIn via guest API `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` (tanpa login; pencarian orang/perusahaan LinkedIn butuh login), tanpa dependensi npm. Field: id, title, company, companyUrl, companyLogo, location, url, postedAt, postedAtText, benefits; 10 item per halaman, retry saat 429/challenge. `detail`: title, company, companyUrl, companyLogo, location, url, postedAtText, applicants, criteria (seniority, employment type, industries), description, descriptionHtml. Mode: `search <query> [location] [page]`, `detail <jobId>`. Terakhir diuji: 2026-12-29.
 
 ## Cara pakai
 
@@ -260,6 +261,9 @@ node search/x.js search openai 2 media
 node search/reddit.js search openai 25
 node search/reddit.js search "ai agent" 10 programming top
 node search/reddit.js search openai 5 OpenAI new
+node search/linkedin.js search programmer Indonesia
+node search/linkedin.js search "ai engineer" Jakarta 2
+node search/linkedin.js detail 4502321963
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
