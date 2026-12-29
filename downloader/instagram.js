@@ -8,7 +8,6 @@
 *𝗙𝗶𝘁𝘂𝗿 :*
 - info <url>                 — metadata post (author, caption, tipe, statistik, musik)
 - download <url>             — metadata + semua URL media langsung (video, audio, kualitas video, gambar, slide carousel)
-- output JSON rapi
 **/
 
 const baseUrl = 'https://www.instagram.com'
