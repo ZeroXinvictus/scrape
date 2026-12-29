@@ -10,11 +10,13 @@
 - cmds [filter]
 - proto <nama>
 - stalk <uid> <zone>
+- profile <json|file> [full]
 - endpoints
 - probe <host> <port>
 **/
 
 const net = require('net')
+const fs = require('fs')
 const data = {
   "app": "Mobile Legends: Bang Bang",
   "package": "com.mobile.legends",
@@ -3982,7 +3984,82 @@ function probe(host, port) {
   })
 }
 
-const commands = { cmds: listCommands, proto: getProto, stalk: buildStalkRequest, endpoints: () => data.endpoints, probe }
+function parseJsonInput(input) {
+  const text = String(input)
+  if (text.trim().startsWith('{') || text.trim().startsWith('[')) return JSON.parse(text)
+  if (!fs.existsSync(text)) throw new Error('file/json tidak ditemukan: ' + text)
+  return JSON.parse(fs.readFileSync(text, 'utf8'))
+}
+
+function formatProfile(input, full) {
+  const raw = typeof input === 'object' && input !== null ? input : parseJsonInput(input)
+  if (Array.isArray(raw) || typeof raw !== 'object') throw new Error('payload harus object hasil unpack SDP')
+  const pick = (o, key, fallback) => o && o[key] !== undefined && o[key] !== null ? o[key] : fallback
+  const collection = pick(raw, 'stPlayerCollection', {}) || {}
+  const profile = {
+    uid: String(pick(raw, 'ulUid', '')),
+    zone: pick(raw, 'uiSvrId', 0),
+    name: pick(raw, 'sName', ''),
+    level: pick(raw, 'uiLevel', 0),
+    gender: pick(raw, 'uiGender', 0),
+    nationality: pick(raw, 'uiNationality', 0),
+    faceId: pick(raw, 'uiFaceId', 0),
+    faceBorderId: pick(raw, 'iFaceBorderId', 0),
+    sign: pick(raw, 'sSign', ''),
+    rank: {
+      pvpRank: pick(raw, 'uiPVPRank', 0),
+      rankLevel: pick(raw, 'uiRankLevel', 0),
+      historyRankLevel: pick(raw, 'uiHistoryRankLevel', 0),
+      mythPoint: pick(raw, 'iMythPoint', 0),
+      historyMythPoint: pick(raw, 'iHistoryMythPoint', 0),
+      honorMythicNum: pick(raw, 'iHonorMythicNum', 0),
+      magicChessRankId: pick(raw, 'uiMagicChessRankID', 0),
+      survivalRankId: pick(raw, 'iSurvivalRankId', 0)
+    },
+    team: {
+      id: pick(raw, 'iTeamId', 0),
+      name: pick(raw, 'sTeamName', ''),
+      simpleName: pick(raw, 'sTeamSimpleName', '')
+    },
+    social: {
+      fans: pick(raw, 'iFansNum', 0),
+      support: pick(raw, 'iBeSupportNum', 0),
+      reputation: pick(raw, 'iReputation', 0),
+      totalLoginDays: pick(raw, 'iTotalLoginDays', 0),
+      visitors: pick(raw, 'vVisitors', []),
+      medal: pick(raw, 'vMedal', [])
+    },
+    battle: {
+      totalBattleNum: pick(raw, 'iBattleTotalNum', 0),
+      heroNum: pick(raw, 'uiHeroNum', 0),
+      heroSkinNum: pick(raw, 'uiHeroSkinNum', 0),
+      usedHero: pick(raw, 'vecUsedHero', []),
+      recentHero: pick(raw, 'vRecentHero', []),
+      mostUseHeroIds: pick(raw, 'vMostUseHeroIds', []),
+      skinList: pick(raw, 'vSkinList', [])
+    },
+    collection: {
+      level: pick(collection, 'uiCollectionLv', 0),
+      totalScore: pick(collection, 'uiTotalScore', 0),
+      heroComplete: pick(collection, 'uiHeroCompleteCnt', 0),
+      suitComplete: pick(collection, 'uiSuitCompleteCnt', 0),
+      rank: pick(collection, 'uRank', 0),
+      show: pick(collection, 'uiShow', 0),
+      likeCount: pick(collection, 'iBelikeCount', 0),
+      raw: collection
+    },
+    live: {
+      openLive: pick(raw, 'bOpenLive', false),
+      certifiedLive: pick(raw, 'bCertifiedLive', false),
+      popularity: pick(raw, 'uiLivePopular', 0)
+    }
+  }
+  const result = { profile, fieldCount: Object.keys(raw).length }
+  if (full) result.raw = raw
+  return result
+}
+
+const commands = { cmds: listCommands, proto: getProto, stalk: buildStalkRequest, profile: formatProfile, endpoints: () => data.endpoints, probe }
 
 async function main([command, ...args]) {
   if (!Object.hasOwn(commands, command)) throw new Error('pakai: ' + Object.keys(commands).join(', '))
@@ -3997,4 +4074,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { commands, listCommands, getProto, buildRequest, buildStalkRequest, createClient, probe, data }
+module.exports = { commands, listCommands, getProto, buildRequest, buildStalkRequest, formatProfile, createClient, probe, data }
