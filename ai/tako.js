@@ -7,7 +7,6 @@
 ✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- interactive (node tako.js tanpa argumen: login email/password/code lalu chat Tako)
 - ask
 - history
 - newConversation
