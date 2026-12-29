@@ -98,7 +98,7 @@ Kategori dibuat hanya kalau ada isinya.
 
 ### search
 
-- `search/tiktok_tako.js` — API mobile Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Chat/percakapan/profil pakai cookie sesi web TikTok dari `/home/boxd/.config/opencode/.tiktok-state.json` di host `api16-normal-c-alisg.tiktokv.com` (idc mengikuti cookie `tt-target-idc`); konfigurasi publik (nav, action bar, plus panel, template, feature, inbox, onboarding, landing page) tanpa login. Mode: `chat <pertanyaan> [conversation_id]`, `conversations [count]`, `history [conversation_id] [count] [cursor]`, `profile`, `new`, `nav`, `actions [aigc_version]`, `plus [aigc_version]`, `templates [tab_id] [cursor]`, `feature [features]`, `inbox [cursor] [count]`, `onboarding [component_type]`, `landing <keyword>`. Terakhir diuji: 2026-12-29.
+- `search/tiktok_tako.js` — CLI interaktif Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Butuh sibling `tiktok.js` (login web TikTok) dan modul `z2captcha`. `node search/tiktok_tako.js` tanpa argumen: kalau belum ada sesi valid di `cookie.json`, minta email + password (hidden), kirim kode verifikasi lewat `tiktok.js login <email> <password> wait`, tulis kode ke `.tiktok-login-code`, tunggu login selesai, lalu simpan sesi `.tiktok-state.json` ke `cookie.json` dan minta jalankan ulang; kalau sesi ada, masuk chat loop `Tako>` (ketik `exit`/`quit` keluar). Stream jawaban dari `POST /aweme/v1/tako/op/stream/` di `api16-normal-c-useast1a.tiktokv.com`; kalau stream terpotong, fallback ambil jawaban tersimpan dari `GET /aweme/v1/tako/conversation/message/list/?sort=1`. Mode command: `ask <pertanyaan> [conversation_id]`, `history [conversation_id] [count]`, `newConversation`, `login <email> <password> [code]`. Terakhir diuji: 2026-12-29.
 
 ### proxy
 
@@ -201,21 +201,13 @@ node mail/lore.js inbox lkml lore-out
 node mail/lore.js search lkml hashx lore-out
 node mail/lore.js raw lkml "<message-id>" lore-out
 
-node search/tiktok_tako.js chat "who won the 2022 world cup?"
-node search/tiktok_tako.js chat "who is mrbeast on tiktok"
-node search/tiktok_tako.js chat "what is 2+2?" T_7717155040074597428_1
-node search/tiktok_tako.js conversations 5
-node search/tiktok_tako.js history T_7717155040074597428_1 20 0
-node search/tiktok_tako.js profile
-node search/tiktok_tako.js new
-node search/tiktok_tako.js nav
-node search/tiktok_tako.js actions
-node search/tiktok_tako.js plus
-node search/tiktok_tako.js templates
-node search/tiktok_tako.js feature
-node search/tiktok_tako.js inbox
-node search/tiktok_tako.js onboarding
-node search/tiktok_tako.js landing hello
+node search/tiktok_tako.js
+node search/tiktok_tako.js ask "what is 2+2?"
+node search/tiktok_tako.js ask "what is 9+1?" T_7717155040074597428_1
+node search/tiktok_tako.js history default 20
+node search/tiktok_tako.js history T_7717155040074597428_1 20
+node search/tiktok_tako.js newConversation
+node search/tiktok_tako.js login <email> <password> [code]
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
