@@ -14,7 +14,7 @@ yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 | `downloader/` | Link downloader — scraper URL media + unduh (YouTube, TikTok, Google Drive, Instagram) |
 | `check/` | Cek layanan/penerima bantuan (gate captcha/proxy) |
 | `mail/` | Target berbasis mailing list / arsip email (lore.kernel.org) |
-| `dev/` | Platform developer/tool — snippet kode, API publik |
+| `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
@@ -123,6 +123,8 @@ Kategori dibuat hanya kalau ada isinya.
   API publik tanpa auth: `GET /api/snippets`. Menyimpan tiap snippet sebagai
   `<slug>.<ext>`, `<slug>.md`, `<slug>.json` + `index.json`.
 
+- `dev/googleplay.js` — scraper listing aplikasi Google Play (`https://play.google.com/store/apps/details?id=<package>` atau package id langsung). Data di `AF_initDataCallback` (`ds:5` detail, `ds:9` rating, `ds:10` review, `ds:8` aplikasi terkait). Tanpa login, tanpa dependensi npm. `info`: judul, deskripsi + `sections` + `enhance` (bagian enhancer), developer/kontak, kategori, rating + breakdown, install, rating konten, iklan, in-app purchase, harga, rilis, update, versi, Android min/target, ikon, header, screenshot, izin, data safety. `reviews`: review terbaru (rating, teks, tanggal, versi app, balasan developer). `similar`: aplikasi terkait. Mode: `info`, `reviews`, `similar`. Terakhir diuji: 2026-12-29.
+
 ## Cara pakai
 
 ```bash
@@ -179,6 +181,10 @@ node mail/lore.js search lkml hashx lore-out
 node mail/lore.js raw lkml "<message-id>" lore-out
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
+node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
+node dev/googleplay.js info com.meitu.wink
+node dev/googleplay.js reviews com.meitu.wink 5
+node dev/googleplay.js similar com.meitu.wink
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
