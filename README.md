@@ -95,6 +95,10 @@ Kategori dibuat hanya kalau ada isinya.
   in-process via `WebAssembly` lalu submit `/.within.website/x/cmd/anubis/api/pass-challenge`.
   Mode: `inboxes`, `inbox <inbox>`, `search <inbox> <query>`, `raw <inbox> <messageId>`.
 
+### search
+
+- `search/tiktok_tako.js` — API mobile Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) di `api16-normal-useast5.tiktokv.us` build `android-48.1.3`. Tanpa login: konfigurasi nav bar, action bar, plus panel, daftar template, feature, inbox, onboarding, landing page. Chat/op/stream login-gated (dibalas `Login expired`). Mode: `nav`, `actions`, `plus`, `templates`, `feature`, `inbox`, `onboarding`, `landing <keyword>`. Terakhir diuji: 2026-12-29.
+
 ### proxy
 
 - `proxy/webshare.js` — daftar + login Webshare pakai email dispose.lol (outlook, Turnstile z2captcha), klaim 10 proxy
@@ -195,6 +199,15 @@ node mail/lore.js inboxes lore-out
 node mail/lore.js inbox lkml lore-out
 node mail/lore.js search lkml hashx lore-out
 node mail/lore.js raw lkml "<message-id>" lore-out
+
+node search/tiktok_tako.js nav
+node search/tiktok_tako.js actions
+node search/tiktok_tako.js plus
+node search/tiktok_tako.js templates
+node search/tiktok_tako.js feature
+node search/tiktok_tako.js inbox
+node search/tiktok_tako.js onboarding
+node search/tiktok_tako.js landing hello
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
