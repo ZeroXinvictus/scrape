@@ -1,13 +1,14 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : instagram.js — downloader + scraper link Instagram: info, video, audio, foto, carousel
+▸ 𝗡𝗮𝗺𝗲 : instagram.js
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://www.instagram.com
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : downloader + scraper link Instagram: info, video, audio, foto, carousel
 ✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- info <url>                 — metadata post (author, caption, tipe, statistik, musik)
-- download <url>             — metadata + semua URL media langsung (video, audio, kualitas video, gambar, slide carousel)
+- info
+- download
 **/
 
 const baseUrl = 'https://www.instagram.com'
