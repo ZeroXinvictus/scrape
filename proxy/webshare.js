@@ -48,7 +48,6 @@ function loadZ2() {
   throw new Error('z2captcha tidak ditemukan; install modul z2captcha (npm i z2captcha)');
 }
 
-// isi sendiri: endpoint vision (OpenAI-compatible), API key, dan nama model
 const baseVision = '';
 const apikey = '';
 const visionModel = '';
@@ -65,8 +64,6 @@ function loadVision() {
   if (!vision) throw new Error('modul vision z2captcha tidak ditemukan');
   return { vision, config: visionConfig() };
 }
-
-// ---------- dispose.lol temp mail ----------
 
 function fnv1a(str) {
   let h = 2166136261;
@@ -265,8 +262,6 @@ async function disposeInbox() {
   return info;
 }
 
-// ---------- webshare reCAPTCHA grid (vision) ----------
-
 function parseGrid(value) {
   const src = Array.isArray(value) ? value : Array.isArray(value?.picks) ? value.picks : Array.isArray(value?.tiles) ? value.tiles : [];
   const seen = new Set();
@@ -335,7 +330,6 @@ async function solveRecaptchaLoop(page, vision, config, done, timeoutMs = 120000
     if (bframe) {
       const solved = await solveGridRound(page, bframe, vision, config).catch(() => false);
       if (solved) { await sleep(4500); continue; }
-      // tidak ada tabel: mungkin checkbox anchor
       const aframe = page.frames().find((f) => f.url().includes('/recaptcha/') && f.url().includes('/anchor'));
       if (aframe) {
         const box = aframe.locator('#recaptcha-anchor').first();
@@ -345,8 +339,6 @@ async function solveRecaptchaLoop(page, vision, config, done, timeoutMs = 120000
     await sleep(1500);
   }
 }
-
-// ---------- webshare register + API ----------
 
 function randomPassword() {
   return `Rahasia${Math.random().toString(36).slice(2, 10)}!A9`;
@@ -422,8 +414,6 @@ async function claimProxies(token) {
   };
 }
 
-// ---------- proxy test / state ----------
-
 function testProxy(proxy, timeoutMs = 20000) {
   return new Promise((resolve) => {
     execFile('curl', ['-sS', '-m', String(Math.ceil(timeoutMs / 1000)), '-x', proxy.url, 'https://api.ipify.org?format=json'], { timeout: timeoutMs + 5000, encoding: 'utf8' }, (err, stdout) => {
@@ -498,8 +488,6 @@ async function useProxies(state, count) {
   }
   return used;
 }
-
-// ---------- CLI ----------
 
 function parseCli(argv) {
   const positional = [];

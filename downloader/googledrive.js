@@ -201,7 +201,6 @@ async function fetchMeta(id) {
 
 async function resolveDownload(id, meta) {
   const metaInfo = meta || await fetchMeta(id);
-  // Google Docs/Sheets/Slides: pakai endpoint export.
   if (/^application\/vnd\.google-apps\./.test(metaInfo.mimeType || '')) {
     const kind = /spreadsheet/.test(metaInfo.mimeType || '') ? 'spreadsheets' : /presentation/.test(metaInfo.mimeType || '') ? 'presentation' : 'document';
     const fmt = kind === 'spreadsheets' ? 'xlsx' : kind === 'presentation' ? 'pptx' : 'docx';
@@ -225,7 +224,6 @@ async function resolveDownload(id, meta) {
   const contentLength = headerValue(rawHeaders, 'content-length');
 
   if (contentType.includes('text/html')) {
-    // Halaman "Virus scan warning" (file besar) — parse form confirm/uuid.
     const page = await runCurl([...curlBase(45), '-o', '-', firstUrl], 50000);
     const form = parseScanForm(page);
     if (!form) throw new Error('Google Drive membalas halaman HTML tak dikenal (bukan file, bukan form confirm); file mungkin butuh login/izin');
@@ -356,9 +354,7 @@ async function main() {
     process.stderr.write(`mengunduh ${fileName} (${dl.size ? fmtBytes(dl.size) : dl.sizeText || 'ukuran tidak diketahui'})...\n`);
     const args = [...curlBase(0), '--fail', '--retry', '3', '--retry-delay', '2', '-o', outFile, '-w', '%{http_code} %{content_type} %{size_download}'];
     args.push(dl.downloadUrl);
-    // download bisa lama: timeout execFile dilonggarkan (0 = tanpa batas dari sisi node; curl -m 0 juga).
     const out = await runCurl(args, 0).catch(async (err) => {
-      // Kalau direct URL gagal (mis. perlu cookie/confirm ulang), coba sekali lagi lewat resolveDownload baru.
       throw err;
     });
     const parts = String(out).trim().split(/\s+/);

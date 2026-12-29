@@ -102,7 +102,6 @@ async function directRequest(url, { method = 'GET', headers = {}, body, timeoutM
   return { status: res.status, contentType: res.headers.get('content-type') || '', text, via: 'direct' };
 }
 
-
 const proxySource = 'https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&country=ID&timeout=5000';
 
 async function discoverProxies() {
@@ -148,7 +147,6 @@ async function fetchPage(opts) {
   } catch (err) {
     if (!/fetch failed|timeout|aborted/i.test(err.message)) throw err;
   }
-  // IP di luar Indonesia / data center diblokir Cloudflare — BSU cuma bisa lewat proxy Indonesia.
   const found = await proxyFirstSuccess(baseUrl + '/', {}, 12000);
   if (!found) throw new Error('Cloudflare memblokir IP ini dan tidak ada proxy Indonesia yang jalan (proxyscrape)');
   if (found.res.status !== 200) throw new Error(`GET ${baseUrl}/ via proxy ${found.proxy} HTTP ${found.res.status}`);

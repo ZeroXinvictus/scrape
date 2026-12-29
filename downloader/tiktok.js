@@ -109,7 +109,6 @@ async function resolveInput(input) {
   if (/^\d{15,20}$/.test(s)) return { videoId: s, pageUrl: `https://www.tiktok.com/@_/video/${s}` };
   let raw = s;
   if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
-  // Pendek: vt.tiktok.com / vm.tiktok.com / t.tiktok.com — ikuti redirect dulu.
   if (/^https?:\/\/(vt|vm|t)\.tiktok\.com\//i.test(raw)) {
     try {
       const out = await runCurl(['-sS', '-m', '15', '-I', '-A', defaultUserAgent, raw], 20000);
@@ -236,7 +235,6 @@ async function fetchPageWithBrowser(pageUrl, opts) {
       } catch {}
     });
     await page.waitForTimeout(3500).catch(() => {});
-    // reload sekali supaya response /api/item/detail (yang di-sign JS halaman) ikut tertangkap.
     if (!apiItem) {
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
       await page.waitForTimeout(3500).catch(() => {});
@@ -416,7 +414,6 @@ async function loadVideo(input, opts) {
   const photoInHtml = kind === 'photo' && /(?:photomode-image|i-photomode)/.test(html);
 
   if (kind === 'photo' && !photoInHtml) {
-    // Post foto/slideshow dirender JS (tanpa itemStruct di HTML) → pakai browser z2captcha.
     notes.push('post foto: render via browser z2captcha');
     const solved = await fetchPageWithBrowser(pageUrl, {});
     html = solved.html;
@@ -492,7 +489,6 @@ async function loadVideo(input, opts) {
     throw new Error(`data video TikTok tidak ditemukan (${videoId})${parsed.statusMsg ? `: ${parsed.statusMsg}` : ''}`);
   }
 
-  // Post foto bisa datang lewat URL /video/<id> (link dari feed/tag) — imagePost lebih banyak dari video kosong → jalur foto.
   if (parsed.item.imagePost && Array.isArray(parsed.item.imagePost.images) && parsed.item.imagePost.images.length) {
     const photo = photoFromItem(parsed.item, videoId, pageUrl);
     if (photo && photo.images.length) {
@@ -610,7 +606,6 @@ function pickVideo(urls, qualityArg, indexArg) {
     return s ? Math.min(s, 2160) : 0;
   };
   if (maxHeight) {
-    // --quality N: kualitas terbaik yang label/tinggi pendeknya <= N (mis. 720 → 720p, bukan 1080p).
     const under = urls.filter((u) => labelNum(u) && labelNum(u) <= maxHeight);
     if (under.length) {
       under.sort((a, b) => labelNum(b) - labelNum(a) || (b.bitrate || 0) - (a.bitrate || 0));
