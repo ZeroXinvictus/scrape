@@ -6,8 +6,8 @@
 ✦ 𝗡𝗼𝘁𝗲 : Register lewat dashboard.webshare.io/register (reCAPTCHA invisible dijawab vision), email dari
   dispose.lol (outlook, butuh Turnstile z2captcha), lalu token dari POST /register/ dipakai ke
   proxy.webshare.io/api/v2 (profile, subscription/plan, proxy/list). Proxy hasil klaim diuji lewat ipify
-  (dipakai) lalu dipindah dari unused.txt ke used.txt. Vision ambil dari config opencode (provider zurihost)
-  untuk sementara. Jangan hapus wm
+  (dipakai) lalu dipindah dari unused.txt ke used.txt. Vision pakai baseVision + apikey (router zurihost).
+  Jangan hapus wm
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - node webshare.js loop [cycles] [outDir]   — siklus: regis+login 1 email → klaim 10 proxy → pakai 1 proxy → ulangi
@@ -48,44 +48,12 @@ function loadZ2() {
   throw new Error('z2captcha tidak ditemukan; install modul z2captcha (npm i z2captcha)');
 }
 
-function readJsonc(file) {
-  const raw = fs.readFileSync(file, 'utf8');
-  let result = '';
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i];
-    if (inString) {
-      result += c;
-      if (escaped) escaped = false;
-      else if (c === '\\') escaped = true;
-      else if (c === '"') inString = false;
-      continue;
-    }
-    if (c === '"') { inString = true; result += c; continue; }
-    if (c === '/' && raw[i + 1] === '/') {
-      while (i < raw.length && raw[i] !== '\n') i++;
-      result += '\n';
-      continue;
-    }
-    result += c;
-  }
-  return JSON.parse(result);
-}
+const baseVision = 'https://router.zurihost.cloud/v1';
+const apikey = 'sk-a92942abb4afb360-rlgidf-d01813d0';
+const visionModel = 'cbai/deepseek-v4.1-flash';
 
 function visionConfig() {
-  const config = {};
-  try {
-    const cfg = readJsonc(path.join(os.homedir(), '.config/opencode/opencode.jsonc'));
-    const settings = (cfg.providers?.zurihost || cfg.provider?.zurihost)?.settings;
-    if (settings) {
-      if (settings.apiKey) config.apikey = settings.apiKey;
-      if (settings.baseURL) config.baseUrl = settings.baseURL;
-      if (settings.model) config.model = settings.model;
-    }
-  } catch {}
-  if (!config.model) config.model = 'cbai/deepseek-v4.1-flash';
-  return config;
+  return { baseUrl: baseVision, apikey, model: visionModel };
 }
 
 function loadVision() {
