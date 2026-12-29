@@ -1,23 +1,15 @@
 /**
-▸ 𝗡𝗮𝗺𝗲 : rayobyte.js — daftar + verifikasi email + login Rayobyte, ambil free trial 10 MB (residential/ISP/DC/web unblocker), pisah used/unused
+▸ 𝗡𝗮𝗺𝗲 : rayobyte.js
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
-▸ 𝗕𝗮𝘀𝗲 𝗡𝗮𝗺𝗲 : app.rayobyte.com
-▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://app.rayobyte.com/
-✦ 𝗡𝗼𝘁𝗲 : Register lewat app.rayobyte.com/auth/register, Turnstile (sitekey dari GET /api/auth/turnstile/config)
-  dijawab z2captcha lalu token-nya disuntik ke halaman, browser camoufox membuat fpRequestId + browserProof
-  untuk POST /api/users/signup-alt. Email dari dispose.lol (outlook, butuh Turnstile z2captcha), verifikasi
-  lewat link di email, login lewat /auth/login (POST /api/users/login → token Bearer), lalu
-  GET /api/users/info memberi proxyHost/proxyPass/login + secondaryServices dc/isp/wu. Free trial dihitung
-  per-IP; kalau akun dibalas trialVariant "excluded", script otomatis mencoba daftar lewat proxy SOCKS5
-  publik (hanya untuk jalur daftar) sampai dapat akun yang eligible. Proxy hasil klaim diuji lewat ipify
-  lalu dipindah dari unused.txt ke used.txt. Jangan hapus wm
+▸ 𝗕𝗮𝘀𝗲 : https://app.rayobyte.com
+▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
+✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
-- node rayobyte.js loop [cycles] [outDir]   — siklus: regis+verifikasi+login → klaim trial → pakai 1 proxy → ulangi
-- node rayobyte.js reg [outDir]             — sekali regis+verifikasi+login, proxy masuk unused
-- node rayobyte.js use [n] [outDir]         — pakai n proxy dari unused (tes via ipify), pindah ke used
-- node rayobyte.js list [outDir]            — tampilkan proxy used / unused
-- output JSON rapi
+- loop [cycles] [outDir] — siklus: daftar+verifikasi+login → klaim trial → pakai 1 proxy → ulangi
+- reg [outDir] — sekali daftar+verifikasi+login, proxy masuk unused
+- use [n] [outDir] — pakai n proxy dari unused (tes via ipify), pindah ke used
+- list [outDir] — tampilkan proxy used / unused
 **/
 'use strict';
 
@@ -25,7 +17,6 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const author = 'zeprhx';
 const baseUrl = 'https://app.rayobyte.com';
 const apiUrl = `${baseUrl}/api`;
 const turnstileConfigUrl = `${apiUrl}/auth/turnstile/config`;
@@ -46,13 +37,8 @@ const publicProxyListUrls = [
 const defaultOutDir = 'rayobyte-out';
 const maxTrialAttempts = 12;
 const maxRegisterAttempts = 2;
-const maxProxyTestAttempts = 5;
+const maxProxyTestAttempts = 6;
 const timeoutMs = 90000;
-
-function fail(message) {
-  console.log(JSON.stringify({ ok: false, error: message }));
-  process.exit(1);
-}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -493,15 +479,44 @@ async function verifyEmail(inbox, mailboxKey, email) {
   return true;
 }
 
-async function loginAccount(email, password, proxy) {
+async function waitLoginCode(inbox, mailboxKey, email, timeoutMsWait = 120000) {
+  const deadline = Date.now() + timeoutMsWait;
+  while (Date.now() < deadline) {
+    const list = await inbox.getMessages(mailboxKey).catch(() => null);
+    const messages = (list && list.messages) || [];
+    for (const item of messages) {
+      if (!/rayobyte/i.test(item.from) && !/rayobyte/i.test(item.subject)) continue;
+      if (/confirm your email/i.test(item.subject)) continue;
+      const full = await inbox.getMessage(item.id, mailboxKey).catch(() => null);
+      if (!full) continue;
+      const html = String(full.htmlBody || '');
+      const otp = html.match(/class="[^"]*otp[^"]*"[^>]*>\s*(\d{6})\s*</i);
+      const text = `${full.subject} ${full.textBody || ''} ${html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#\d+;|&#x[0-9a-f]+;/gi, ' ')}`;
+      const fallback = text.match(/\b(\d{6})\b/);
+      const code = (otp && otp[1]) || (fallback && fallback[1]);
+      if (code) return code;
+      await sleep(3000);
+    }
+    await sleep(3000);
+  }
+  throw new Error(`kode login tidak diterima di ${email}`);
+}
+
+async function loginAccount(email, password, proxy, inbox, mailboxKey) {
   const token = await solveTurnstile('login');
   const { browser, page } = await openRayobytePage(token, proxy);
   try {
     let login = null;
+    let challenge = null;
     page.on('response', async (r) => {
       try {
-        if (r.url() === `${apiUrl}/users/login` && r.request().method() === 'POST') {
+        const url = r.url();
+        const method = r.request().method();
+        if (url === `${apiUrl}/users/login` && method === 'POST') {
           login = { status: r.status(), body: await r.text() };
+        }
+        if (url === `${apiUrl}/users/login/challenge/verify` && method === 'POST') {
+          challenge = { status: r.status(), body: await r.text() };
         }
       } catch {}
     });
@@ -517,10 +532,42 @@ async function loginAccount(email, password, proxy) {
     if (!login) throw new Error('tidak ada respons POST /api/users/login (timeout)');
     let data = null;
     try { data = JSON.parse(login.body); } catch {}
-    if (login.status !== 200 || !data || data.status !== 'SUCCESS' || !data.token) {
-      throw new Error(`login HTTP ${login.status}: ${login.body.slice(0, 160)}`);
+    if (login.status === 200 && data && data.status === 'SUCCESS' && data.token) return data;
+    if (login.status === 200 && data && data.status === 'CHALLENGE' && data.challenge) {
+      if (!inbox || !mailboxKey) throw new Error('login butuh kode email tapi inbox tidak tersedia');
+      const ch = data.challenge;
+      if (!Array.isArray(ch.methods) || !ch.methods.includes('email_code')) {
+        throw new Error(`login challenge tidak didukung: ${JSON.stringify(ch.methods || [])}`);
+      }
+      const code = await waitLoginCode(inbox, mailboxKey, email);
+      const length = Number(ch.codeLength) || code.length;
+      for (let i = 0; i < length; i++) {
+        const box = page.locator(`[data-testid="code-input-${i}"]`);
+        await box.waitFor({ state: 'visible', timeout: 30000 });
+        await box.fill(code[i]);
+        await sleep(150);
+      }
+      for (let i = 0; i < 40 && !challenge; i++) await sleep(1000);
+      let vdata = null;
+      if (challenge) {
+        try { vdata = JSON.parse(challenge.body); } catch {}
+      }
+      if (challenge && challenge.status !== 200) {
+        throw new Error(`login challenge HTTP ${challenge.status}: ${challenge.body.slice(0, 160)}`);
+      }
+      if (vdata && vdata.status === 'SUCCESS' && vdata.token) return vdata;
+      const stored = await page.evaluate(() => {
+        try { return localStorage.getItem('user'); } catch { return null; }
+      }).catch(() => null);
+      if (stored) {
+        try {
+          const user = JSON.parse(stored);
+          if (user && user.token) return user;
+        } catch {}
+      }
+      throw new Error(`login challenge gagal: ${challenge ? challenge.body.slice(0, 160) : 'tidak ada respons verify (timeout)'}`);
     }
-    return data;
+    throw new Error(`login HTTP ${login.status}: ${login.body.slice(0, 160)}`);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -607,7 +654,7 @@ async function registerAccountOnce() {
   let loginError = null;
   for (let i = 0; i < 3 && !login; i++) {
     try {
-      login = await loginAccount(email, chosen.password);
+      login = await loginAccount(email, chosen.password, null, chosen.inbox.mail, chosen.inbox.mailboxKey);
     } catch (err) {
       loginError = err;
       await sleep(3000);
@@ -649,15 +696,16 @@ async function testProxy(proxy, timeoutSec = 25) {
   let lastError = 'curl gagal / timeout';
   for (let i = 0; i < maxProxyTestAttempts; i++) {
     const out = await curlText(url, proxy.url, timeoutSec, proxy.type === 'wu');
-    if (!out) continue;
-    try {
-      const data = JSON.parse(out);
-      if (data && data.ip) return { ok: true, ip: data.ip };
-      lastError = 'respon bukan JSON';
-    } catch {
-      lastError = 'respon bukan JSON';
+    if (out) {
+      try {
+        const data = JSON.parse(out);
+        if (data && data.ip) return { ok: true, ip: data.ip };
+        lastError = 'respon bukan JSON';
+      } catch {
+        lastError = 'respon bukan JSON';
+      }
     }
-    await sleep(15000);
+    if (i < maxProxyTestAttempts - 1) await sleep(20000);
   }
   return { ok: false, error: lastError };
 }
@@ -719,26 +767,6 @@ async function useProxies(state, count) {
   return used;
 }
 
-function parseCli(argv) {
-  const positional = [];
-  for (const arg of argv) {
-    if (arg === '-h' || arg === '--help') { positional.push('help'); continue; }
-    positional.push(arg);
-  }
-  return positional;
-}
-
-function usage() {
-  return [
-    'Usage:',
-    '  node rayobyte.js loop [cycles] [outDir]   — regis+verifikasi+login → klaim trial → pakai 1 → ulangi',
-    '  node rayobyte.js reg [outDir]             — sekali regis+verifikasi+login, proxy masuk unused',
-    '  node rayobyte.js use [n] [outDir]         — pakai n proxy dari unused (tes via ipify)',
-    '  node rayobyte.js list [outDir]            — lihat proxy used / unused',
-    '  node rayobyte.js help',
-  ].join('\n');
-}
-
 function accountSummary(account) {
   const info = account.info;
   return {
@@ -753,19 +781,83 @@ function accountSummary(account) {
   };
 }
 
-async function main() {
-  const args = parseCli(process.argv.slice(2));
-  const cmd = args[0];
-  if (!cmd || cmd === 'help') {
-    console.log(usage());
-    return;
-  }
+async function reg(outDir = defaultOutDir) {
+  const dir = outDir || defaultOutDir;
+  const account = await registerAccount();
+  const { state, paths } = loadState(dir);
+  const added = registerProxies(state, account.activeProxies);
+  state.accounts.push({
+    email: account.email,
+    password: account.password,
+    token: account.token,
+    userId: account.info.id || null,
+    login: account.info.login || null,
+    trialVariant: account.info.trialVariant || null,
+    trialGrant: account.info.trialGrant || null,
+    proxies: account.proxies,
+    claimedAt: new Date().toISOString(),
+  });
+  saveState(dir, state);
+  return {
+    outDir: paths.dir,
+    account: accountSummary(account),
+    signupProxy: account.proxy || null,
+    claimed: account.activeProxies.length,
+    fresh: added.length,
+    unused: state.unused.length,
+    used: state.used.length,
+    proxies: added,
+  };
+}
 
-  if (cmd === 'reg') {
-    const outDir = args[1] || defaultOutDir;
+async function use(countArg = '1', outDirArg = defaultOutDir) {
+  let count = 1;
+  let outDir = defaultOutDir;
+  if (typeof countArg === 'string') {
+    if (/^\d+$/.test(countArg)) {
+      count = Number(countArg);
+      if (outDirArg) outDir = outDirArg;
+    } else {
+      outDir = countArg;
+    }
+  } else {
+    count = Number(countArg) || 1;
+    if (outDirArg) outDir = outDirArg;
+  }
+  const { state, paths } = loadState(outDir);
+  if (!state.unused.length) throw new Error('unused kosong; jalankan reg dulu');
+  const used = await useProxies(state, count);
+  saveState(outDir, state);
+  return {
+    outDir: paths.dir,
+    used: used.map((x) => ({ type: x.type, url: x.url, ip: x.ip, ok: x.ok, error: x.error })),
+    remainingUnused: state.unused.length,
+    totalUsed: state.used.length,
+  };
+}
+
+async function list(outDir = defaultOutDir) {
+  const { state, paths } = loadState(outDir);
+  return {
+    outDir: paths.dir,
+    usedCount: state.used.length,
+    unusedCount: state.unused.length,
+    accounts: state.accounts.length,
+    used: state.used,
+    unused: state.unused,
+  };
+}
+
+async function loop(cycleArg = '1', outDirArg = defaultOutDir) {
+  const numeric = /^\d+$/.test(String(cycleArg));
+  const cycles = numeric ? Number(cycleArg) : 1;
+  const outDir = numeric ? (outDirArg || defaultOutDir) : (cycleArg || defaultOutDir);
+  const summary = [];
+  for (let cycle = 1; cycle <= cycles; cycle++) {
+    process.stderr.write(`[siklus ${cycle}/${cycles}] regis + verifikasi + login...\n`);
     const account = await registerAccount();
-    const { state, paths } = loadState(outDir);
-    const added = registerProxies(state, account.activeProxies);
+    const { state } = loadState(outDir);
+    const fresh = registerProxies(state, account.activeProxies);
     state.accounts.push({
       email: account.email,
       password: account.password,
@@ -778,103 +870,37 @@ async function main() {
       claimedAt: new Date().toISOString(),
     });
     saveState(outDir, state);
-    console.log(JSON.stringify({
-      ok: true,
-      author,
-      mode: 'reg',
-      outDir: paths.dir,
+    const used = await useProxies(state, 1);
+    saveState(outDir, state);
+    summary.push({
+      cycle,
+      email: account.email,
       account: accountSummary(account),
       signupProxy: account.proxy || null,
       claimed: account.activeProxies.length,
-      fresh: added.length,
+      fresh: fresh.length,
+      used: used[0] || null,
       unused: state.unused.length,
-      used: state.used.length,
-      proxies: added,
-    }, null, 2));
-    return;
-  }
-
-  if (cmd === 'use') {
-    let count = 1;
-    let outDir = defaultOutDir;
-    if (args[1] !== undefined) {
-      if (/^\d+$/.test(args[1])) { count = Number(args[1]); if (args[2]) outDir = args[2]; }
-      else outDir = args[1];
-    }
-    const { state, paths } = loadState(outDir);
-    if (!state.unused.length) throw new Error('unused kosong; jalankan reg dulu');
-    const used = await useProxies(state, count);
-    saveState(outDir, state);
-    console.log(JSON.stringify({
-      ok: true,
-      author,
-      mode: 'use',
-      outDir: paths.dir,
-      used: used.map((x) => ({ type: x.type, url: x.url, ip: x.ip, ok: x.ok, error: x.error })),
-      remainingUnused: state.unused.length,
       totalUsed: state.used.length,
-    }, null, 2));
-    return;
+    });
+    process.stderr.write(`[siklus ${cycle}] akun ${account.email} → ${account.activeProxies.length} proxy, dipakai 1, sisa unused ${state.unused.length}\n`);
   }
-
-  if (cmd === 'list') {
-    const outDir = args[1] || defaultOutDir;
-    const { state, paths } = loadState(outDir);
-    console.log(JSON.stringify({
-      ok: true,
-      author,
-      mode: 'list',
-      outDir: paths.dir,
-      usedCount: state.used.length,
-      unusedCount: state.unused.length,
-      accounts: state.accounts.length,
-      used: state.used,
-      unused: state.unused,
-    }, null, 2));
-    return;
-  }
-
-  if (cmd === 'loop') {
-    const cycles = args[1] !== undefined && /^\d+$/.test(args[1]) ? Number(args[1]) : 1;
-    const outDir = (args[1] !== undefined && /^\d+$/.test(args[1]) ? args[2] : args[1]) || defaultOutDir;
-    const summary = [];
-    for (let cycle = 1; cycle <= cycles; cycle++) {
-      process.stderr.write(`[siklus ${cycle}/${cycles}] regis + verifikasi + login...\n`);
-      const account = await registerAccount();
-      const { state } = loadState(outDir);
-      const fresh = registerProxies(state, account.activeProxies);
-      state.accounts.push({
-        email: account.email,
-        password: account.password,
-        token: account.token,
-        userId: account.info.id || null,
-        login: account.info.login || null,
-        trialVariant: account.info.trialVariant || null,
-        trialGrant: account.info.trialGrant || null,
-        proxies: account.proxies,
-        claimedAt: new Date().toISOString(),
-      });
-      saveState(outDir, state);
-      const used = await useProxies(state, 1);
-      saveState(outDir, state);
-      summary.push({
-        cycle,
-        email: account.email,
-        account: accountSummary(account),
-        signupProxy: account.proxy || null,
-        claimed: account.activeProxies.length,
-        fresh: fresh.length,
-        used: used[0] || null,
-        unused: state.unused.length,
-        totalUsed: state.used.length,
-      });
-      process.stderr.write(`[siklus ${cycle}] akun ${account.email} → ${account.activeProxies.length} proxy, dipakai 1, sisa unused ${state.unused.length}\n`);
-    }
-    console.log(JSON.stringify({ ok: true, author, mode: 'loop', cycles, outDir: statePaths(outDir).dir, summary }, null, 2));
-    return;
-  }
-
-  throw new Error(`perintah tidak dikenal: ${cmd} (pakai help)`);
+  return { cycles, outDir: statePaths(outDir).dir, summary };
 }
 
-main().catch((err) => fail(err.message));
+const commands = { loop, reg, use, list };
+
+async function main([command, ...args]) {
+  if (!Object.hasOwn(commands, command)) throw new Error(`pakai: ${Object.keys(commands).join(', ')}`);
+  const result = await commands[command](...args);
+  console.log(JSON.stringify({ status: true, result }, null, 2));
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2)).catch(error => {
+    console.log(JSON.stringify({ status: false, message: error.message }, null, 2));
+    process.exitCode = 1;
+  });
+}
+
+module.exports = commands;

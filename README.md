@@ -108,7 +108,8 @@ Kategori dibuat hanya kalau ada isinya.
   rotating DC, web unblocker), pisahkan `used` / `unused`. Register lewat `app.rayobyte.com/auth/register`: sitekey
   Turnstile dari `GET /api/auth/turnstile/config`, token dijawab `z2captcha` lalu disuntik ke halaman, camoufox
   membuat `fpRequestId` + `browserProof` untuk `POST /api/users/signup-alt`. Email dari dispose.lol (outlook, Turnstile
-  `z2captcha`), verifikasi lewat link di email, login lewat `/auth/login` (`POST /api/users/login` → token Bearer), lalu
+  `z2captcha`), verifikasi lewat link di email, login lewat `/auth/login` (`POST /api/users/login` → token Bearer; bila
+  dibalas `CHALLENGE` `email_code`, kode 6 digit dari email "Your Rayobyte sign-in code" diisi ke form login), lalu
   `GET /api/users/info` memberi `proxyHost`, `proxyPass`, `login`, dan `secondaryServices` (`dc`, `isp`, `wu`). Verifikasi
   email menangani link redirect biasa maupun halaman Auth0 (form `state` + `POST`). Free trial dihitung per-IP: bila akun
   dibalas `trialVariant: "excluded"`, script otomatis mencoba daftar lewat proxy publik SOCKS5/HTTP dari beberapa daftar
