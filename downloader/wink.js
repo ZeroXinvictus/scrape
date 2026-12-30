@@ -1,5 +1,3 @@
-
-
 /**
 ▸ Based on : ValdazGT/wink-ai (https://github.com/ValdazGT/wink-ai)
 ▸ 𝗡𝗮𝗺𝗲 : wink.js
