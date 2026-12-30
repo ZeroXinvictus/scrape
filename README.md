@@ -278,8 +278,7 @@ node game/mlbb.js fullStats "1328345455 (15471)"
 node game/mlbb.js playerStats "1328345455 (15471)"
 ```
 
-Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
-error berbentuk `{ "ok": false, "error": "..." }` dengan exit code 1.
+Semua mode mencetak JSON ke stdout: sukses `{ "status": true, "result": ... }`, gagal `{ "status": false, "message": "..." }` dengan exit code 1.
 
 ## Menambah scrape
 
