@@ -17,7 +17,7 @@ dan `ai/unlimitedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Clo
 | `ai/` | AI — asisten AI TikTok Tako (API mobile), Unlimited AI (web app AIPKit, banyak model) |
 | `dev/` | Platform developer/tool — snippet kode, API publik, listing aplikasi Google Play |
 | `search/` | Pencarian media sosial (Threads, X/Twitter, Reddit) |
-| `game/` | Protokol game — bedah APK & penyusun request (Mobile Legends: Bang Bang) |
+| `game/` | Protokol game — stalk profil lewat protokol resmi (Mobile Legends: Bang Bang) |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
@@ -158,7 +158,7 @@ Kategori dibuat hanya kalau ada isinya.
 
 ### game
 
-- [`game/mlbb.js`](https://github.com/ZeroXinvictus/scrape/blob/main/game/mlbb.js) — Mobile Legends: Bang Bang (`com.mobile.legends`, APK v22.2.38.12584, md5 `4dc059fb0b5b11b59d68fbc8d70980bf`). Hasil bedah statis bytecode Lua (`assets/Resources4-*.dat` → `android/lua/logic.unity3d`, 9466 chunk, opcode table diacak lalu dipulihkan): 143 cmdId relevan + 61 definisi struct SDP dari `lua/08255.luac` (Role), `lua/08256.luac` (City/Social/Visitor), `lua/08258.luac` (Login), dikirim lewat `GameReceiveMessageLua` di `lua/08227.luac` ke `Socket_GameServer`. Inti "stalk" (lihat profil pemain): `Cmd_Role_GetPlayerBaseInfo_CS` id 10143 → `_SC` 10144 (`ulUid`, `uiSvrId`, `sRewardPredictId`; respons 136 field termasuk `sName`, `uiLevel`, `uiFaceId`, `uiPVPRank`, `iMythPoint`, `iBattleTotalNum`, `iFansNum`, `uiHeroNum`, `uiHeroSkinNum`, `vVisitors`, `stPlayerCollection`, dll), plus `Cmd_Role_GetPlayerBattleInfo_New_CS` 10159, `Cmd_Role_GetPlayerHeroInfo_New_CS` 10161, `Cmd_Role_GetPlayerLeagueInfo_CS` 10165, `Cmd_Role_GetCardInfo_CS` 11498, `Cmd_Role_FriendBaseInfo_CS` 10157, `Cmd_Role_GetPersonalCardList_CS` 10431, `Cmd_Friend_FindFriends_CS` 11153, `Cmd_Role_GetVisitorList_CS` 111061, `Cmd_Role_GetLikerList_CS` 111063. Endpoint dari `assets/version/android/version.xml`/`iplist.xml`: login `login.ml.youngjoygame.com:30021` (dan varian US/global/newlogin), report `:30071`, version `https://loginclientversion.ml.youngjoygame.com:30022`. Codec SDP (`SdpPackerImpl`/`SdpUnpackerImpl`) dan stack login (`NetworkManager`, RSA, session/token) ada di native C# (`libcsharp`, `libfirst`, `liblogic`) yang diunduh saat runtime, bukan di APK — jadi request builder hasil bedah APK tersedia (`stalk`, `search`, `get`, `createClient({ send })`), `parse <Cmd_SC> <json|file> [full]` memetakan payload respons SDP ke seluruh field struct (default + `unknown`), `profile <json|file>` menormalkan payload `GetPlayerBaseInfo_SC` jadi ringkasan (uid, zone, nama, level, rank, myth point, team, sosial/fans, battle/hero/skin, koleksi, visitor, live), dan `probe` mengecek TCP endpoint. Mode: `cmds [filter]`, `proto <nama>`, `stalk <uid> <zone>`, `search <nama|uid>`, `get <Cmd_CS> [field=value ...]`, `parse <Cmd_SC> <json|file> [full]`, `profile <json|file> [full]`, `endpoints`, `probe <host> <port>`. Self-test: `node game/mlbb.test.js`. Terakhir diuji: 2026-12-29.
+- [`game/mlbb.js`](https://github.com/ZeroXinvictus/scrape/blob/main/game/mlbb.js) — Mobile Legends: Bang Bang (`com.mobile.legends`, versi klien `2.2.38.1258.1`, client_code `251609`). Stalking profil lewat protokol game resmi Moonton, guest login, tanpa akun dan tanpa API pihak ketiga. Alur: auth guest `login.ml.youngjoygame.com:30021` → upgrade (zona + timestamp) → connect ke server zone dari respons upgrade → `Cmd_Role_Init` → request profil/statistik/riwayat. Codec SDP (int/neg/float/double/string/list/map/struct) di dalam file, frame zstd. Data: nama, level, rank/rank point, highest rank, signature, credit score, gender, status, verifikasi, like/battle like/follower/following, pengunjung, afinitas, jumlah hero/skin, daftar skin, koleksi, statistik karier (match, win, win rate, MVP, multi kill, rata-rata KDA/damage/gold), statistik per mode, hero, dan riwayat battle. Kode `3600` saat connect = reconnect, diterima. Guest login kena rate limit — retry 3x jeda 2,5 detik. `history` mengembalikan `[]` kalau endpoint tidak menjawab. Mode: `stalk <uid> <zone>`, `profile <uid> <zone>`, `stats <uid> <zone>`, `history <uid> <zone>`, `fullStats <uid> <zone>`, `playerStats <uid> <zone>`. Terakhir diuji: 2026-12-30.
 
 ## Cara pakai
 
@@ -270,13 +270,12 @@ node search/linkedin.js search programmer Indonesia
 node search/linkedin.js search "ai engineer" Jakarta 2
 node search/linkedin.js detail 4502321963
 
-node game/mlbb.js cmds BaseInfo
-node game/mlbb.js proto Cmd_Role_GetPlayerBaseInfo_SC
-node game/mlbb.js stalk 123456789 1234
-node game/mlbb.js profile response.json
-node game/mlbb.js profile '{"ulUid":"123456789","uiSvrId":1234,"sName":"Nama","uiPVPRank":7}'
-node game/mlbb.js endpoints
-node game/mlbb.js probe login.ml.youngjoygame.com 30021
+node game/mlbb.js stalk "1328345455 (15471)"
+node game/mlbb.js profile "1328345455 (15471)"
+node game/mlbb.js stats "1328345455 (15471)"
+node game/mlbb.js history "1328345455 (15471)"
+node game/mlbb.js fullStats "1328345455 (15471)"
+node game/mlbb.js playerStats "1328345455 (15471)"
 ```
 
 Semua mode mencetak JSON rapi ke stdout dengan `author: "zeprhx"`;
