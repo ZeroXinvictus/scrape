@@ -19,6 +19,7 @@ dan `ai/unlimitedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Clo
 | `search/` | Pencarian media sosial (Threads, X/Twitter, Reddit) |
 | `game/` | Protokol game — stalk profil lewat protokol resmi (Mobile Legends: Bang Bang) |
 | `proxy/` | Klaim/kelola proxy gratis privat (Webshare, Rayobyte — regis, login, klaim, pisah used/unused) |
+| `tools/` | Utilitas umum — unduh source code + aset web jadi zip beserta preview |
 
 Struktur: `<kategori>/<nama>.js` — nama file sesuai target, contoh `film/layarkaca21.js`.
 Kategori dibuat hanya kalau ada isinya.
@@ -116,6 +117,10 @@ Kategori dibuat hanya kalau ada isinya.
 - `ai/tako.js` — CLI interaktif Tako (asisten AI TikTok) bertanda tangan `z2captcha` (`X-Argus`, `X-Gorgon`, `X-Khronos`, `X-Ladon`, `X-Ss-Stub`, `X-Ss-Req-Ticket`) build `android-48.1.3`. Butuh sibling `tiktok.js` (login web TikTok) dan modul `z2captcha`. `node ai/tako.js` tanpa argumen: kalau belum ada sesi valid di `cookie.json`, minta email + password (hidden), kirim kode verifikasi lewat `tiktok.js login <email> <password> wait`, tulis kode ke `.tiktok-login-code`, tunggu login selesai, lalu simpan sesi `.tiktok-state.json` ke `cookie.json` dan minta jalankan ulang; kalau sesi ada, masuk chat loop `Tako>` (ketik `exit`/`quit` keluar). Stream jawaban dari `POST /aweme/v1/tako/op/stream/` di `api16-normal-c-useast1a.tiktokv.com`; kalau stream terpotong, fallback ambil jawaban tersimpan dari `GET /aweme/v1/tako/conversation/message/list/?sort=1`. Mode command: `ask <pertanyaan> [conversation_id]`, `history [conversation_id] [count]`, `newConversation`, `login <email> <password> [code]`. Terakhir diuji: 2026-12-29.
 
 - `ai/unlimitedai.js` — Unlimited AI (`https://unlimitedai.org`, app Android/Play Store `com.unlimitedai.org`, WebView wrapper situs WordPress + plugin AIPKit `gpt3-ai-content-generator-premium`). Butuh modul `z2captcha`: buka `https://unlimitedai.org/chat/` (Cloudflare UAM), baca konfigurasi bot dari `.aipkit_chat_container`, selesaikan Turnstile (`sitekey 0x4AAAAAACs2V1MEEG9nJrLT`, action `uai_guest_chat`) lalu `POST /wp-admin/admin-ajax.php` action `uai_cfsp_pass`; chat via `aipkit_cache_sse_message` → stream SSE `GET aipkit_frontend_chat_stream` (`data: {"delta":"..."}`, event `done`). 8 model: ChatGPT 6 luna (OpenAI), Claude, Gemini, Meta: Llama 4 Maverick, DeepSeek, Perplexity Sonar, Xai, Qwen 3 30B A3B (OpenRouter). Xai ditolak untuk tamu ("Access disabled for guests."); generator gambar/musik/video butuh login akun jadi tidak termasuk. Mode: `info`, `chat <model> <pesan>` (model boleh nama, potongan nama, atau botId; nama berspasi pakai tanda kutip). Terakhir diuji: 2026-12-29.
+
+### tools
+
+- `tools/webtozip.js` — unduh source code dan aset sebuah web (HTML, CSS, JS, gambar, media) lalu bungkus jadi zip + preview PNG. Rewrite URL absolut jadi lokal, CSS `url()` ikut ditulis ulang, crawl halaman same-origin sampai `depth` (maks 3, maks 20 halaman), batas aset 25 MB, 6 unduhan paralel. Preview via thum.io. Mode: `zip <url> [depth]`. Terakhir diuji: 2026-12-31.
 
 ### proxy
 
@@ -222,6 +227,8 @@ node downloader/beautyplus.js query <msg_id>
 node downloader/watermarkremover.js info "https://www.tiktok.com/@tiktok/video/7106594312292453675"
 node downloader/watermarkremover.js info "https://www.tiktok.com/@tiktok/video/7106594312292453675" hd
 node downloader/watermarkremover.js download "https://www.tiktok.com/@tiktok/video/7106594312292453675" out:watermarkremover-out name:tiktok-frogs
+
+node tools/webtozip.js zip https://example.com 1
 
 node proxy/webshare.js loop 3 webshare-out
 node proxy/webshare.js reg webshare-out
