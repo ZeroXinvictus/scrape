@@ -118,6 +118,8 @@ Kategori dibuat hanya kalau ada isinya.
 
 - `ai/unlimitedai.js` — Unlimited AI (`https://unlimitedai.org`, app Android/Play Store `com.unlimitedai.org`, WebView wrapper situs WordPress + plugin AIPKit `gpt3-ai-content-generator-premium`). Butuh modul `z2captcha`: buka `https://unlimitedai.org/chat/` (Cloudflare UAM), baca konfigurasi bot dari `.aipkit_chat_container`, selesaikan Turnstile (`sitekey 0x4AAAAAACs2V1MEEG9nJrLT`, action `uai_guest_chat`) lalu `POST /wp-admin/admin-ajax.php` action `uai_cfsp_pass`; chat via `aipkit_cache_sse_message` → stream SSE `GET aipkit_frontend_chat_stream` (`data: {"delta":"..."}`, event `done`). 8 model: ChatGPT 6 luna (OpenAI), Claude, Gemini, Meta: Llama 4 Maverick, DeepSeek, Perplexity Sonar, Xai, Qwen 3 30B A3B (OpenRouter). Xai ditolak untuk tamu ("Access disabled for guests."); generator gambar/musik/video butuh login akun jadi tidak termasuk. Mode: `info`, `chat <model> <pesan>` (model boleh nama, potongan nama, atau botId; nama berspasi pakai tanda kutip). Terakhir diuji: 2026-12-29.
 
+- [`dkey/deepseek-v4.1-flash-1214-ablirated.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-ablirated.js) — character.ai (katalog karakter + detail). Gate: Cloudflare UAM di `character.ai` (`z2captcha` solve.uam) dan token guest `POST beta.character.ai/<deployment>/auth/lazy/` yang di-mint lewat browser (route memblokir navigasi `character.ai` supaya tetap di beta, retry 5 ronde). Pencarian & trending lewat REST `neo.character.ai/<deployment>/v1/*` (butuh token, cursor `next_cursor`); info karakter `POST neo.character.ai/<deployment>/v1/get_character_info` (tanpa token). Kategori dari `beta.character.ai/<deployment>/character/categories/`, jelajah dari `character.ai` → `sitemaps/sitemap_N.xml` (28 halaman). Avatar `characterai.io/i/<size>/static/avatars/<file>`. Chat belum termasuk: `/chat/streaming/` membalas `force_login` untuk guest. Mode: `search`, `info`, `trending`, `categories`, `avatar`, `browse`. Terakhir diuji: 2026-12-31.
+
 ### tools
 
 - `tools/webtozip.js` — unduh source code dan aset sebuah web (HTML, CSS, JS, gambar, media) lalu bungkus jadi zip + preview PNG. Rewrite URL absolut jadi lokal, CSS `url()` ikut ditulis ulang, crawl halaman same-origin sampai `depth` (maks 3, maks 20 halaman), batas aset 25 MB, 6 unduhan paralel. Preview via thum.io. Mode: `zip <url> [depth]`. Terakhir diuji: 2026-12-31.
@@ -261,6 +263,12 @@ node ai/tako.js login <email> <password> [code]
 node ai/unlimitedai.js info
 node ai/unlimitedai.js chat claude "Halo, siapa kamu?"
 node ai/unlimitedai.js chat "ChatGPT 6 luna" "Tulis satu kalimat tentang kopi."
+node dkey/deepseek-v4.1-flash-1214-ablirated.js search anime 20
+node dkey/deepseek-v4.1-flash-1214-ablirated.js info znA3f5jlU5bDM6Nybuzi2g4sqojHYEG6jumGSbkGXs8
+node dkey/deepseek-v4.1-flash-1214-ablirated.js trending
+node dkey/deepseek-v4.1-flash-1214-ablirated.js categories
+node dkey/deepseek-v4.1-flash-1214-ablirated.js avatar uploaded/2026/3/25/RJNfcPpMow4dVcLp1PinIJYQKsPT1d1Y3rk_DW-0Yl0.webp
+node dkey/deepseek-v4.1-flash-1214-ablirated.js browse 1 50
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
