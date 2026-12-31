@@ -3,7 +3,7 @@
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 `film/lk21official.js`, `check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, `proxy/rayobyte.js`,
-dan `dkey/deepseek-v4.1-flash-1214-ablirated` yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
+dan `dkey/deepseek-v4.1-flash-1214-abliratedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 
 ## Kategori
 
@@ -147,7 +147,7 @@ Kategori dibuat hanya kalau ada isinya.
   **Mode:** `info`, `chat <model> <pesan>` (model boleh nama, potongan nama, atau botId; nama berspasi pakai tanda kutip)
   **Terakhir diuji:** 2026-12-29
 
-- [`dkey/deepseek-v4.1-flash-1214-ablirated`](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-ablirated) — character.ai (Character.AI, tanpa auth, guest).
+- [`dkey/deepseek-v4.1-flash-1214-abliratedai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-abliratedai.js) — character.ai (Character.AI, tanpa auth, guest).
   Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam) untuk sitemap; token guest di-mint lewat browser `z2captcha` yang ditahan di `beta.character.ai` (`POST /<deployment>/auth/lazy/` body `{"lazy_uuid":"<uuid4>"}`, divalidasi `/chat/user/`), token dipakai sebagai `Authorization: Token <token>`.
   Pencarian lewat REST beta `/search/v1/*`; info karakter lewat tRPC publik `character.info`/`character.infos`; trending `GET /search/v1/query/trending` (`trending_search_queries`); kategori `GET /chat/character/categories/` (`categories`); avatar CDN `https://characterai.io/i/200/static/avatars/<file>`; jelajah sitemap `https://character.ai` → `sitemaps/sitemap_N.xml` → `/character/<hash>/<slug>`.
   Chat lewat Centrifuge WebSocket `wss://neo.character.ai/websocket` (header `Authorization: Token` + cookie `char_token`, ping `{}` dibalas `{}`), command `create_chat` lalu `create_and_generate_turn`, balasan streaming di `turn.candidates[0].raw_content`.
@@ -337,12 +337,12 @@ node ai/tako.js login <email> <password> [code]
 node ai/unlimitedai.js info
 node ai/unlimitedai.js chat claude "Halo, siapa kamu?"
 node ai/unlimitedai.js chat "ChatGPT 6 luna" "Tulis satu kalimat tentang kopi."
-node dkey/deepseek-v4.1-flash-1214-ablirated search anime 20
-node dkey/deepseek-v4.1-flash-1214-ablirated info znA3f5jlU5bDM6Nybuzi2g4sqojHYEG6jumGSbkGXs8
-node dkey/deepseek-v4.1-flash-1214-ablirated trending
-node dkey/deepseek-v4.1-flash-1214-ablirated categories
-node dkey/deepseek-v4.1-flash-1214-ablirated avatar uploaded/2026/3/25/RJNfcPpMow4dVcLp1PinIJYQKsPT1d1Y3rk_DW-0Yl0.webp
-node dkey/deepseek-v4.1-flash-1214-ablirated browse 1 50
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js search anime 20
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js info znA3f5jlU5bDM6Nybuzi2g4sqojHYEG6jumGSbkGXs8
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js trending
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js categories
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js avatar uploaded/2026/3/25/RJNfcPpMow4dVcLp1PinIJYQKsPT1d1Y3rk_DW-0Yl0.webp
+node dkey/deepseek-v4.1-flash-1214-abliratedai.js browse 1 50
 
 # dev
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
