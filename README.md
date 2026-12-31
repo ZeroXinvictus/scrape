@@ -3,7 +3,7 @@
 Kumpulan scraper CLI (Node 18+, CommonJS), dikelompokkan per kategori.
 Ditulis dan diuji live bersama zeprhxsync. Tanpa dependensi npm, kecuali
 `film/lk21official.js`, `check/bsu.js`, `komik/manhwadesu.js`, `proxy/webshare.js`, `proxy/rayobyte.js`,
-dan `dkey/deepseek-v4.1-flash-1214-abliratedai.js` yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
+dan `dkey/deepseek-v4.1-flash-1214-ablirated.js` yang memakai `z2captcha` untuk Turnstile / clearance Cloudflare UAM.
 
 ## Kategori
 
@@ -68,6 +68,7 @@ Kategori dibuat hanya kalau ada isinya.
   langsung (`videoUrl`/`audioUrl`, kualitas >360p terpisah video+audio → `needsMerge: true`,
   gabung sendiri via ffmpeg `-c copy`; kualitas 360p muxed itag 18 satu URL).
   Mode: `info`, `formats`, `link` (`quality:best|<tinggi>`, `audio`, `itag:<n>`).
+
 - [`downloader/tiktok.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/tiktok.js) — scrap link + downloader TikTok (video/audio/foto), tanpa dependensi npm (curl + z2captcha opsional).
   Halaman video (`__UNIVERSAL_DATA_FOR_REHYDRATION__` → `webapp.video-detail.itemInfo.itemStruct`) + cookie
   jar (ttwid/tt_chain_token/msToken) → URL video dari `video.bitrateInfo[].PlayAddr.UrlList`, `video.playAddr`,
@@ -92,9 +93,11 @@ Kategori dibuat hanya kalau ada isinya.
 - [`downloader/ssstik.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ssstik.js) — ssstik.io (TikTok downloader tanpa watermark, tanpa dependensi npm). Ambil `s_tt` + `s_furl` dari `GET /id`, lalu `POST /abc?url=dl` (`id=<url>`, `locale=id`, `tt=<s_tt>`) dengan header htmx (`HX-Request`, `HX-Target`, `HX-Current-URL`, `HX-Trigger`). Respons sukses ditandai header `hx-trigger: ssssuccess_*`: video tanpa watermark (`a.without_watermark`), MP3 (`a.music`), cover, avatar, author, caption, durasi, stats; post foto/slideshow (`ssssuccess_slides`) mengembalikan `slides[]`. Mode: `download`. Terakhir diuji: 2026-12-29.
 
 - [`downloader/instagram.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/instagram.js) — Instagram downloader (post foto, video/reel, TV, carousel campuran foto+video; tanpa dependensi npm). Halaman post publik `/<p|reel>/<shortcode>/` menyajikan data kalau request memakai header mirip browser lengkap (`Accept`, `Sec-Fetch-*`): `xig_polaris_media.if_not_gated_logged_out` di `<script type="application/json" data-sjs>`. Metadata: penulis, caption, tipe, statistik, musik, thumbnail. Media langsung: `video`/`videos[]` (MP4 progresif dari `video_versions[]`), `audio`/`audioInfo` (AAC `audio/mp4` dari `video_dash_manifest`), `videoQualities[]` (DASH 1080p–240p, video-only), `image` (kandidat `image_versions2.candidates` terbesar), `slides[]` untuk carousel (foto: `image`; video: `video`, `videoQualities`, plus `audio` kalau ada). Story/highlight tidak didukung tanpa login (`/stories/...` redirect 302 ke `/accounts/login/`, API `reels_media` kosong tanpa session). Mode: `info`, `download`. Terakhir diuji: 2026-12-29.
+
 - [`downloader/wink.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/wink.js) — cloud Wink (`https://vesdk.meitu.com`, app `com.meitu.wink` 3.24.5) untuk HD/enhance video & foto, tanpa akun. Signature `sig`/`sigTime`/`sigVersion` direplikasi dari `libnativeff.so` (MD5 `path + sorted(values) + secret(clientId) + sigTime`, lalu nibble swap tiap byte hex). Upload via `GET strategy.app.meitudata.com/upload/policy` → Qiniu multipart, lalu `POST /meitu_ai/delivery` dan poll `GET /meitu_ai/query`. `hd`/`enhance`: AI repair level 1-4 (`type` 22 video / 23 foto; level 4 AI UHD 54/55 `classical=1`). `feature`: fitur cloud terpisah (`quality-hd`, `super-res` gear 1080p/2k/4k/8k, `ai-uhd`, `portrait-enhance`, `color-enhance`, `old-photo-restore`, `denoise-video`, `frame-interpolation`, `cutout`, dll). `features`: daftar fitur. `query <msg_id>`: cek task. Input file lokal atau URL. Mode: `hd`, `enhance`, `feature`, `features`, `query`.
 
 - [`downloader/beautyplus.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/beautyplus.js) — cloud BeautyPlus (`https://vesdk.meitu.com`, app `com.commsource.beautyplus` 7.51.1) untuk HD/enhance video & foto, tanpa akun. Signature `sig`/`sigTime`/`sigVersion` direplikasi dari `libnativeff.so` (identik dengan Wink; MD5 `path + sorted(values) + secret + sigTime`, nibble swap tiap byte hex). Upload via `GET strategy.app.meitudata.com/upload/policy` tipe `vesdk-photo`/`vesdk-video` → Qiniu multipart, lalu `POST /meitu_ai/delivery` dan poll `GET /meitu_ai/query`. `hd`/`enhance`: AI repair level 1-4 (`type` 22 video / 23 foto; level 4 AI UHD 54/55 `classical=1`). `feature`: fitur cloud terpisah (`quality-hd`, `super-res` gear 1080p/2k/4k/8k, `ai-uhd`, `portrait-enhance`, `color-enhance`, `old-photo-restore`, `denoise-video`, `frame-interpolation`, `cutout`, dll). `features`: daftar fitur. `query <msg_id>`: cek task. Input file lokal atau URL. Mode: `hd`, `enhance`, `feature`, `features`, `query`. Terakhir diuji: 2026-12-29.
+
 - [`downloader/watermarkremover.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/watermarkremover.js) — aplikasi Android "Watermark remover, Logo eraser" (`video.watermaker.remover.logo.videowatermark`, 2.0.9). Pembersihan watermark berjalan lokal di HP (FFmpeg `libmedia-handle.so`), dan satu-satunya endpoint app sendiri adalah fitur download TikTok tanpa watermark: `POST https://tiktok-video-no-watermark2.p.rapidapi.com/` header `X-RapidAPI-Key`/`X-RapidAPI-Host` + form `url=<url>&hd=0|1` (key & host diambil dari string terenkripsi `IlIi1IiLl` di dex). `info`: id, awemeId, region, title, duration, createTime, cover, originCover, dynamicCover, video (tanpa watermark), videoWatermark, size, sizeWatermark, music + musicInfo, author, stats (play/digg/comment/share/download/collect). `download`: unduh `video` ke `out:<dir>` (default `watermarkremover-out`), `name:<file>`, `hd`. Mode: `info`, `download`. Terakhir diuji: 2026-12-29.
 
 ### check
@@ -120,7 +123,12 @@ Kategori dibuat hanya kalau ada isinya.
 
 - [`ai/unlimitedai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/unlimitedai.js) — Unlimited AI (`https://unlimitedai.org`, app Android/Play Store `com.unlimitedai.org`, WebView wrapper situs WordPress + plugin AIPKit `gpt3-ai-content-generator-premium`). Butuh modul `z2captcha`: buka `https://unlimitedai.org/chat/` (Cloudflare UAM), baca konfigurasi bot dari `.aipkit_chat_container`, selesaikan Turnstile (`sitekey 0x4AAAAAACs2V1MEEG9nJrLT`, action `uai_guest_chat`) lalu `POST /wp-admin/admin-ajax.php` action `uai_cfsp_pass`; chat via `aipkit_cache_sse_message` → stream SSE `GET aipkit_frontend_chat_stream` (`data: {"delta":"..."}`, event `done`). 8 model: ChatGPT 6 luna (OpenAI), Claude, Gemini, Meta: Llama 4 Maverick, DeepSeek, Perplexity Sonar, Xai, Qwen 3 30B A3B (OpenRouter). Xai ditolak untuk tamu ("Access disabled for guests."); generator gambar/musik/video butuh login akun jadi tidak termasuk. Mode: `info`, `chat <model> <pesan>` (model boleh nama, potongan nama, atau botId; nama berspasi pakai tanda kutip). Terakhir diuji: 2026-12-29.
 
-- [`dkey/deepseek-v4.1-flash-1214-abliratedai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-abliratedai.js) — character.ai (Character.AI, tanpa auth, guest). Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam) untuk sitemap; token guest di-mint lewat browser `z2captcha` yang ditahan di `beta.character.ai` (`POST /<deployment>/auth/lazy/` body `{"lazy_uuid":"<uuid4>"}`, divalidasi `/chat/user/`), token dipakai sebagai `Authorization: Token <token>`. Pencarian lewat REST beta `/search/v1/*`; info karakter lewat tRPC publik `character.info`/`character.infos`; trending `GET /search/v1/query/trending` (`trending_search_queries`); kategori `GET /chat/character/categories/` (`categories`); avatar CDN `https://characterai.io/i/200/static/avatars/<file>`; jelajah sitemap `https://character.ai` → `sitemaps/sitemap_N.xml` → `/character/<hash>/<slug>`. Chat lewat Centrifuge WebSocket `wss://neo.character.ai/websocket` (header `Authorization: Token` + cookie `char_token`, ping `{}` dibalas `{}`), command `create_chat` lalu `create_and_generate_turn`, balasan streaming di `turn.candidates[0].raw_content`. Mode: `search <q>`, `info <id>`, `trending`, `categories`, `avatar <id>`, `browse <page> [limit]`, `chat <id> <pesan>`. Terakhir diuji: 2026-12-31.
+- [`dkey/deepseek-v4.1-flash-1214-ablirated.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-ablirated.js) — character.ai (Character.AI, tanpa auth, guest).
+  Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam) untuk sitemap; token guest di-mint lewat browser `z2captcha` yang ditahan di `beta.character.ai` (`POST /<deployment>/auth/lazy/` body `{"lazy_uuid":"<uuid4>"}`, divalidasi `/chat/user/`), token dipakai sebagai `Authorization: Token <token>`.
+  Pencarian lewat REST beta `/search/v1/*`; info karakter lewat tRPC publik `character.info`/`character.infos`; trending `GET /search/v1/query/trending` (`trending_search_queries`); kategori `GET /chat/character/categories/` (`categories`); avatar CDN `https://characterai.io/i/200/static/avatars/<file>`; jelajah sitemap `https://character.ai` → `sitemaps/sitemap_N.xml` → `/character/<hash>/<slug>`.
+  Chat lewat Centrifuge WebSocket `wss://neo.character.ai/websocket` (header `Authorization: Token` + cookie `char_token`, ping `{}` dibalas `{}`), command `create_chat` lalu `create_and_generate_turn`, balasan streaming di `turn.candidates[0].raw_content`.
+  Mode: `search <q>`, `info <id>`, `trending`, `categories`, `avatar <id>`, `browse <page> [limit]`, `chat <id> <pesan>`.
+  Terakhir diuji: 2026-12-31.
 
 ### tools
 
@@ -157,13 +165,17 @@ Kategori dibuat hanya kalau ada isinya.
   `<slug>.<ext>`, `<slug>.md`, `<slug>.json` + `index.json`.
 
 - [`dev/googleplay.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dev/googleplay.js) — scraper listing aplikasi Google Play (`https://play.google.com/store/apps/details?id=<package>` atau package id langsung). Data di `AF_initDataCallback` (`ds:5` detail, `ds:9` rating, `ds:10` review, `ds:8` aplikasi terkait). Tanpa login, tanpa dependensi npm. `info`: judul, deskripsi + `sections` + `enhance` (bagian enhancer), developer/kontak, kategori, rating + breakdown, install, rating konten, iklan, in-app purchase, harga, rilis, update, versi, Android min/target, ikon, header, screenshot, izin, data safety. `reviews`: review terbaru (rating, teks, tanggal, versi app, balasan developer). `similar`: aplikasi terkait. Mode: `info`, `reviews`, `similar`. Terakhir diuji: 2026-12-29.
+
 - [`dev/fluxsms.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dev/fluxsms.js) — FluxSMS (`https://fluxsms.org`), platform IPRN SMS/voice. Alur akun penuh: daftar pakai email sementara Guerrilla Mail, aktivasi kode 6 digit dari email, login, ambil API token, lalu tarik seluruh data akun. Captcha Altcha (PBKDF2/SHA-256 proof-of-work) dipecahkan lokal: password = nonce + counter uint32 BE, salt = salt, payload base64 `{challenge:{parameters,signature},solution:{counter,derivedKey,time}}`. CSRF dari `/api/auth/csrf` + cookie `__Host-flux_csrf`. Akun tersimpan di `fluxsms-accounts.json`. Mode akun: `regis [n]`, `login <user> <pass>`, `apikey <user>`, `regenerate <user>`, `session`, `logout`, `account <user>`. Mode tarik data (semua terima flag): `sms <user> [--search --service --number --sender --rangeName --from --to --page --limit --summary --facets]`, `otp <user> [--limit]`, `summary <user>`, `voice <user> [--from --to --number --cli --service --rangeName --search --otpOnly --includeAudio --page --limit]`, `numbers <user> [--search --country --exact --page --limit]`, `ranges <user> [--search --country --limit]`, `assigned <user> [--search]`, `notifications <user> [--limit]`, `popup <user>`, `whitelabel <user>`, `support <user>`. Voice 403 untuk akun reseller (fitur voice belum aktif). Terakhir diuji: 2026-12-31.
 
 ### search
 
 - [`search/threads.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/threads.js) — Threads (`https://www.threads.com/search?q=<query>`) tanpa login, tanpa dependensi npm. Hasil SSR ada di JSON `<script data-sjs>` (objek `searchResults.edges`) pada HTML; butuh header mirip browser lengkap. Field: id, code, author (username, name, verified, avatar), text (caption / text_fragments), url, createdAt, likes, replies, reposts, quotes, shares, isReply, media (image/video), plus `hasNextPage`/`nextCursor`. Mode: `search <query>`. Terakhir diuji: 2026-12-29.
+
 - [`search/x.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/x.js) — X/Twitter search lewat frontend Nitter `https://xcopy.uk` (pencarian resmi x.com tanpa login diblokir), tanpa dependensi npm. Parse `div.timeline-item`: id, author (username, name, avatar), text, url x.com, nitterUrl, createdAt, replies, retweets, likes, views, media (image/video); pagination `.show-more a` cursor. Filter: `tweets`, `top`, `media`. Mode: `search <query> [page] [filter]`. Terakhir diuji: 2026-12-29.
+
 - [`search/reddit.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/reddit.js) — Pencarian Reddit lewat arsip PullPush (`https://api.pullpush.io/reddit/search/submission/`) karena Reddit tanpa login diblokir, tanpa dependensi npm. Field: id, title, text (selftext), author, subreddit, subredditUrl, url permalink, link, domain, createdAt, score, upvoteRatio, comments, over18, isSelf, flair, thumbnail; pagination internal via `before` untuk limit > 100, retry 3x saat timeout/5xx. Sort: `new`, `top`, `comments`. Mode: `search <query> [limit] [subreddit] [sort]`. Terakhir diuji: 2026-12-29.
+
 - [`search/linkedin.js`](https://github.com/ZeroXinvictus/scrape/blob/main/search/linkedin.js) — Pencarian lowongan LinkedIn via guest API `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` (tanpa login; pencarian orang/perusahaan LinkedIn butuh login), tanpa dependensi npm. Field: id, title, company, companyUrl, companyLogo, location, url, postedAt, postedAtText, benefits; 10 item per halaman, retry saat 429/challenge. `detail`: title, company, companyUrl, companyLogo, location, url, postedAtText, applicants, criteria (seniority, employment type, industries), description, descriptionHtml. Mode: `search <query> [location] [page]`, `detail <jobId>`. Terakhir diuji: 2026-12-29.
 
 ### game
@@ -264,12 +276,12 @@ node ai/tako.js login <email> <password> [code]
 node ai/unlimitedai.js info
 node ai/unlimitedai.js chat claude "Halo, siapa kamu?"
 node ai/unlimitedai.js chat "ChatGPT 6 luna" "Tulis satu kalimat tentang kopi."
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js search anime 20
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js info znA3f5jlU5bDM6Nybuzi2g4sqojHYEG6jumGSbkGXs8
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js trending
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js categories
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js avatar uploaded/2026/3/25/RJNfcPpMow4dVcLp1PinIJYQKsPT1d1Y3rk_DW-0Yl0.webp
-node dkey/deepseek-v4.1-flash-1214-abliratedai.js browse 1 50
+node dkey/deepseek-v4.1-flash-1214-ablirated.js search anime 20
+node dkey/deepseek-v4.1-flash-1214-ablirated.js info znA3f5jlU5bDM6Nybuzi2g4sqojHYEG6jumGSbkGXs8
+node dkey/deepseek-v4.1-flash-1214-ablirated.js trending
+node dkey/deepseek-v4.1-flash-1214-ablirated.js categories
+node dkey/deepseek-v4.1-flash-1214-ablirated.js avatar uploaded/2026/3/25/RJNfcPpMow4dVcLp1PinIJYQKsPT1d1Y3rk_DW-0Yl0.webp
+node dkey/deepseek-v4.1-flash-1214-ablirated.js browse 1 50
 
 node dev/codeku.js https://codeku.zarofficial.me codeku-out
 node dev/googleplay.js info "https://play.google.com/store/apps/details?id=com.meitu.wink"
@@ -302,6 +314,3 @@ Semua mode mencetak JSON ke stdout: sukses `{ "status": true, "result": ... }`, 
 1. Tentukan kategorinya: `film/`, `komik/`, `downloader/`, `check/`, `mail/`, `ai/`, `dev/`, `search/`, `game/`, `proxy/`, `tools/`, atau buat kategori baru kalau tipenya belum ada.
 2. Simpan scraper di `<kategori>/<nama>.js` — nama sesuai target, contoh `layarkaca21.js`.
 3. Tambahkan satu baris di bagian Isi di atas.
-
-
-
