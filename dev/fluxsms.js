@@ -3,15 +3,29 @@
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://fluxsms.org
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
-▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : daftar akun FluxSMS lewat email sementara, aktivasi kode, login, ambil API token, lalu baca SMS
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : daftar akun FluxSMS lewat email sementara, aktivasi kode, login, ambil API token, lalu tarik SMS, voice, nomor, range, notifikasi
 ✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
 - regis
 - login
 - apikey
-- sms
+- regenerate
+- session
+- logout
 - account
+- sms
+- otp
+- summary
+- facets
+- voice
+- numbers
+- ranges
+- assigned
+- notifications
+- popup
+- whitelabel
+- support
 **/
 
 const crypto = require('crypto')
@@ -64,6 +78,16 @@ async function json(url, options = {}) {
 
 function getJson(url) {
   return json(url)
+}
+
+function query(params) {
+  const clean = {}
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue
+    clean[key] = value
+  }
+  const search = new URLSearchParams(clean).toString()
+  return search ? `?${search}` : ''
 }
 
 async function csrfToken() {
@@ -180,8 +204,13 @@ async function login(username, password) {
   return { username: data.user?.username || username, role: data.user?.role || null, status: data.user?.status || null }
 }
 
+async function ensureSession(username, password) {
+  if (!username) return
+  await login(username, password || findAccount(username).password)
+}
+
 async function apikey(username, password) {
-  if (username) await login(username, password || findAccount(username).password)
+  await ensureSession(username, password)
   const data = await getJson('/api/api-management/my-token')
   if (!data.token) throw new Error('token tidak tersedia, login dulu')
   return {
@@ -197,7 +226,8 @@ async function apikey(username, password) {
   }
 }
 
-async function regenerate() {
+async function regenerate(username, password) {
+  await ensureSession(username, password)
   const data = await postJson('/api/api-management/regenerate-token', {}, await csrfToken())
   return { token: data.token || null, preview: data.api_token_preview || null, regenerated: true }
 }
@@ -214,17 +244,146 @@ async function logout() {
   return { loggedOut: true }
 }
 
-async function sms(username, limit = 20) {
-  if (username) await login(username, findAccount(username).password)
-  const data = await getJson(`/api/sms?${new URLSearchParams({ limit })}`)
-  return data
+async function sms(username, options = {}) {
+  await ensureSession(username, options.password)
+  const params = query({
+    service: options.service,
+    number: options.number,
+    search: options.search,
+    sender: options.sender,
+    rangeName: options.rangeName,
+    from: options.from,
+    to: options.to,
+    page: options.page,
+    limit: options.limit,
+    includeSummary: options.summary,
+    includeFacets: options.facets
+  })
+  return getJson(`/api/sms${params}`)
 }
 
-const commands = { regis: register, register, login, apikey, regenerate, session, logout, sms }
+async function otp(username, options = {}) {
+  const data = await sms(username, { ...options, limit: options.limit || 50 })
+  const rows = (data.data || []).filter(row => row.otp)
+  return { data: rows, total: rows.length, scanned: (data.data || []).length }
+}
+
+async function summary(username, options = {}) {
+  const data = await sms(username, { ...options, summary: true, facets: true, limit: 1 })
+  return { summary: data.summary || null, facets: data.facets || null }
+}
+
+async function voice(username, options = {}) {
+  await ensureSession(username, options.password)
+  const params = query({
+    from: options.from,
+    to: options.to,
+    number: options.number,
+    cli: options.cli,
+    service: options.service,
+    rangeName: options.rangeName,
+    search: options.search,
+    otpOnly: options.otpOnly,
+    includeAudio: options.includeAudio,
+    page: options.page,
+    limit: options.limit
+  })
+  return getJson(`/api/voice${params}`)
+}
+
+async function numbers(username, options = {}) {
+  await ensureSession(username, options.password)
+  const params = query({
+    search: options.search,
+    country: options.country,
+    exact: options.exact,
+    page: options.page,
+    limit: options.limit
+  })
+  return getJson(`/api/numbers${params}`)
+}
+
+async function ranges(username, options = {}) {
+  await ensureSession(username, options.password)
+  const params = query({ search: options.search, country: options.country, limit: options.limit })
+  return getJson(`/api/ranges${params}`)
+}
+
+async function assigned(username, options = {}) {
+  await ensureSession(username, options.password)
+  return getJson(`/api/numbers-ext/assigned-ranges${query({ search: options.search })}`)
+}
+
+async function notifications(username, options = {}) {
+  await ensureSession(username, options.password)
+  return getJson(`/api/notifications${query({ limit: options.limit })}`)
+}
+
+async function popup(username, options = {}) {
+  await ensureSession(username, options.password)
+  return getJson('/api/notifications/popup')
+}
+
+async function whitelabel(username, options = {}) {
+  await ensureSession(username, options.password)
+  return getJson('/api/whitelabel')
+}
+
+async function support(username, options = {}) {
+  await ensureSession(username, options.password)
+  return getJson('/api/support-chat/summary')
+}
+
+async function account(username, options = {}) {
+  await ensureSession(username, options.password)
+  const data = await getJson('/api/auth/session')
+  return data.user || null
+}
+
+const commands = {
+  regis: register,
+  register,
+  login,
+  apikey,
+  regenerate,
+  session,
+  logout,
+  sms,
+  otp,
+  summary,
+  voice,
+  numbers,
+  ranges,
+  assigned,
+  notifications,
+  popup,
+  whitelabel,
+  support,
+  account
+}
+
+function parseArgs(args) {
+  const positional = []
+  const options = {}
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (!arg.startsWith('--')) { positional.push(arg); continue }
+    const key = arg.slice(2)
+    const next = args[i + 1]
+    if (next === undefined || next.startsWith('--')) { options[key] = true; continue }
+    options[key] = next
+    i++
+  }
+  return { positional, options }
+}
 
 async function main([command, ...args]) {
   if (!Object.hasOwn(commands, command)) throw new Error(`pakai: ${Object.keys(commands).join(', ')}`)
-  const result = await commands[command](...args)
+  const { positional, options } = parseArgs(args)
+  const takesOptions = ['sms', 'otp', 'summary', 'voice', 'numbers', 'ranges', 'assigned', 'notifications', 'popup', 'whitelabel', 'support', 'account']
+  const result = takesOptions.includes(command)
+    ? await commands[command](positional[0], options)
+    : await commands[command](...positional)
   console.log(JSON.stringify({ status: true, result }, null, 2))
 }
 
