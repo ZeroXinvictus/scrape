@@ -45,6 +45,7 @@ Kategori dibuat hanya kalau ada isinya.
   Pencarian HTML `/search?q=<q>`, halaman >1 via `/search/page/<n>?q=<q>`.
   Detail `/anime/<slug>`: judul, judul alternatif, sinopsis, poster, rating, jumlah/total episode, durasi, views, rank, tahun, audio, source, daftar season.
   Episode `/anime/<slug>` → `data-ep` + href `/watch/<slug>-episode-<n>`.
+  Halaman hanya merender 34 episode terbaru; episode lama 302 balik ke `/anime/<slug>`. Output memisahkan `count` (yang ada di halaman) dan `declared` (total di meta) plus flag `complete` — `false` berarti daftar terpotong.
   Stream: `data-entity-id` dari halaman watch → `GET /api/player-config?episode_id=<id>` (provider dailymotion, `video_id`, `player_id`, `library_url`, embed).
   Komentar: `GET /posts/<entity-id>/comments?limit=&cursor=` (id, user, avatar, isi, vote, jumlah balasan, waktu); balasan via `GET /comments/<id>/replies` dengan opsi `{"replies":true}`.
   **Mode:** `search`, `detail`, `episodes`, `stream`, `comments`
