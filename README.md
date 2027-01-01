@@ -27,7 +27,7 @@ node downloader/youtube.js link dQw4w9WgXcQ
 | `search/` | Media sosial (Threads, X, Reddit, LinkedIn) | 4 |
 | `game/` | Mobile Legends: Bang Bang | 1 |
 | `proxy/` | Proxy gratis (Webshare, Rayobyte) | 2 |
-| `tools/` | Utilitas umum (webtozip, sfl) | 2 |
+| `tools/` | Utilitas umum (webtozip, sfl, bicolink) | 3 |
 
 ## Daftar scraper
 
@@ -86,6 +86,7 @@ node downloader/youtube.js link dQw4w9WgXcQ
 ### tools
 - [`tools/webtozip.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/webtozip.js) — unduh HTML/CSS/JS/aset web jadi zip + preview PNG. `zip <url> [depth]`
 - [`tools/sfl.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/sfl.js) — resolve shortlink safelinku (`sfl.gl`, `khaddavi.net`) ke URL tujuan. `resolve`, `detect`, `destination`
+- [`tools/bicolink.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/bicolink.js) — resolve shortlink bicolink.com (`/al` gate + safelink) ke URL tujuan. `resolve`
 
 ## Contoh
 
@@ -140,6 +141,7 @@ node proxy/webshare.js loop 3 webshare-out
 node proxy/rayobyte.js loop 3 rayobyte-out
 node tools/webtozip.js zip https://example.com 1
 node tools/sfl.js resolve https://sfl.gl/njKBnV
+node tools/bicolink.js resolve https://bicolink.com/wFFcZL
 ```
 
 ## Catatan
