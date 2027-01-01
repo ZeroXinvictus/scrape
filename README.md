@@ -86,6 +86,7 @@ node downloader/youtube.js link dQw4w9WgXcQ
 ### tools
 - [`tools/webtozip.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/webtozip.js) — unduh HTML/CSS/JS/aset web jadi zip + preview PNG. `zip <url> [depth]`
 - [`tools/sfl.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/sfl.js) — resolve shortlink safelinku (`sfl.gl`, `khaddavi.net`) ke URL tujuan. `resolve`, `detect`, `destination`
+- [`tools/nftoken.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/nftoken.js) — nftoken.zone.id (Netflix NFToken). `generate`, `convert`, `netscape`, `cookies`, `stats`
 - [`tools/bicolink.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/bicolink.js) — resolve shortlink bicolink.com (`/al` gate + safelink) ke URL tujuan. `resolve`
 
 ## Contoh
@@ -141,6 +142,10 @@ node proxy/webshare.js loop 3 webshare-out
 node proxy/rayobyte.js loop 3 rayobyte-out
 node tools/webtozip.js zip https://example.com 1
 node tools/sfl.js resolve https://sfl.gl/njKBnV
+node tools/nftoken.js generate
+node tools/nftoken.js stats
+node tools/nftoken.js convert "NetflixId=...; SecureNetflixId=..."
+node tools/nftoken.js netscape "$(cat cookies.txt)"
 node tools/bicolink.js resolve https://bicolink.com/wFFcZL
 ```
 
