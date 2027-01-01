@@ -3,7 +3,7 @@
 ▸ 𝗖𝗿𝗲𝗮𝘁𝗼𝗿 : zeprhx
 ▸ 𝗕𝗮𝘀𝗲 : https://donghuanation.com
 ▸ 𝗦𝗼𝘂𝗿𝗰𝗲 : https://whatsapp.com/channel/0029Vb97VNUKGGGLCJzLVe0V
-▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : cari, detail, episode, stream, dan komentar donghua
+▸ 𝗗𝗲𝘀𝗸𝗿𝗶𝗽𝘀𝗶 : cari, detail, episode, stream, resolve episode lama, dan komentar donghua
 ✦ 𝗡𝗼𝘁𝗲 : error fix sendiri – don't delete the watermark
 
 *𝗙𝗶𝘁𝘂𝗿 :*
@@ -11,6 +11,7 @@
 - detail
 - episodes
 - stream
+- resolve
 - comments
 **/
 
@@ -157,10 +158,12 @@ async function episodes(slug) {
     const href = (head.match(/href="([^"]*)"/) || [])[1]
     const ep = Number((head.match(/data-ep="(\d+)"/) || [])[1])
     if (!href || !ep) continue
+    const page = await (await request(`/watch/${decodeEntities(href).replace('/watch/', '')}`)).text()
     list.push({
       episode: ep,
       title: decodeEntities((head.match(/aria-label="([^"]*)"/) || [])[1] || '') || null,
       url: abs(href),
+      episodeId: Number((page.match(/data-entity-id="(\d+)"/) || [])[1]) || null,
       date: textOf((block.match(/ep-date">([^<]*)<\/span>/) || [])[1]) || null,
       active: /\bis-playing\b|\bactive\b/.test(head)
     })
@@ -183,25 +186,183 @@ async function watchPage(slug, episode) {
   return { html, episodeId }
 }
 
-async function stream(slug, episode) {
+async function stream(slug, episode, episodeId) {
   if (!slug) throw new Error('slug wajib diisi')
   if (!episode) throw new Error('episode wajib diisi')
-  const { html, episodeId } = await watchPage(slug, episode)
-  const config = await json(`/api/player-config?episode_id=${episodeId}`)
+
+  let id = Number(episodeId) || null
+  let html = null
+  if (!id) {
+    const page = await watchPage(slug, episode)
+    id = page.episodeId
+    html = page.html
+  }
+
+  const config = await json(`/api/player-config?episode_id=${id}`)
+  if (!config.video_id && !config.embed_url) throw new Error('episode tidak ditemukan')
+
+  const provider = config.provider || null
+  let embed = null
+  let embedUrl = null
+
+  if (provider === 'dailymotion' && config.video_id) {
+    embed = `https://www.dailymotion.com/embed/video/${config.video_id}`
+  } else if (config.embed_url) {
+    embed = abs(config.embed_url)
+    const token = config.embed_url.split('/').pop()
+    try {
+      embedUrl = JSON.parse(Buffer.from(token, 'base64').toString('utf8')).u || null
+    } catch {
+      embedUrl = null
+    }
+  }
 
   return {
-    title: textOf((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]) || null,
+    title: html ? textOf((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]) || null : null,
     slug,
     episode: Number(episode),
-    episodeId,
-    provider: config.provider || null,
+    episodeId: id,
+    provider,
     videoId: config.video_id || null,
     playerId: config.player_id || null,
     libraryUrl: config.library_url || null,
     quality: config.preferred_quality || null,
-    embed: config.video_id && config.provider === 'dailymotion'
-      ? `https://www.dailymotion.com/embed/video/${config.video_id}`
-      : null
+    embed,
+    embedUrl
+  }
+}
+
+async function videoMeta(videoId) {
+  try {
+    const res = await fetch(`https://api.dailymotion.com/video/${videoId}?fields=title,owner,created_time`, {
+      signal: AbortSignal.timeout(12000)
+    })
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+async function fingerprint(slug) {
+  const html = await (await request(`/anime/${encodeURIComponent(slug)}`)).text()
+  const eps = [...html.matchAll(/href="\/watch\/[^"]*episode-(\d+)"/g)].map((m) => Number(m[1]))
+  const owners = {}
+  const times = []
+  let dash = 0
+  let seen = 0
+
+  for (const ep of eps.slice(0, 8)) {
+    const page = await (await request(`/watch/${encodeURIComponent(slug)}-episode-${ep}`)).text()
+    const id = Number((page.match(/data-entity-id="(\d+)"/) || [])[1])
+    if (!id) continue
+    const config = await json(`/api/player-config?episode_id=${id}`)
+    if (!config.video_id) continue
+    const meta = await videoMeta(config.video_id)
+    if (!meta) continue
+    seen++
+    if (meta.owner) owners[meta.owner] = (owners[meta.owner] || 0) + 1
+    if (/^\d+-/.test(meta.title || '')) dash++
+    if (meta.created_time) times.push(meta.created_time)
+  }
+
+  return { owners, times, dash, seen }
+}
+
+async function resolve(slug, episode, from, to) {
+  if (!slug) throw new Error('slug wajib diisi')
+  if (!episode) throw new Error('episode wajib diisi')
+  const target = Number(episode)
+
+  const direct = await watchPage(slug, target).catch(() => null)
+  if (direct && direct.episodeId) {
+    const config = await json(`/api/player-config?episode_id=${direct.episodeId}`)
+    const provider = config.provider || null
+    let embed = null
+    let embedUrl = null
+    if (provider === 'dailymotion' && config.video_id) {
+      embed = `https://www.dailymotion.com/embed/video/${config.video_id}`
+    } else if (config.embed_url) {
+      embed = abs(config.embed_url)
+      try {
+        embedUrl = JSON.parse(Buffer.from(config.embed_url.split('/').pop(), 'base64').toString('utf8')).u || null
+      } catch {
+        embedUrl = null
+      }
+    }
+    return {
+      slug,
+      episode: target,
+      rendered: true,
+      scanned: null,
+      fingerprint: null,
+      skippedIframe: 0,
+      found: 1,
+      best: {
+        episodeId: direct.episodeId,
+        provider,
+        videoId: config.video_id || null,
+        title: textOf((direct.html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]) || null,
+        embed,
+        embedUrl
+      },
+      candidates: []
+    }
+  }
+
+  let upper = Number(to) || null
+  if (!upper) upper = 900
+  const lower = Number(from) || Math.max(1, upper - 150)
+
+  const fp = await fingerprint(slug)
+  const candidates = []
+  let skippedIframe = 0
+
+  for (let id = upper; id >= lower; id--) {
+    let config
+    try {
+      config = await json(`/api/player-config?episode_id=${id}`)
+    } catch {
+      continue
+    }
+    if (!config.video_id) {
+      if (config.embed_url) skippedIframe++
+      continue
+    }
+
+    const meta = await videoMeta(config.video_id)
+    if (!meta) continue
+    const num = Number((/(\d+)/.exec(meta.title || '') || [])[1])
+    if (num !== target) continue
+
+    let score = (fp.owners[meta.owner] || 0) * 10
+    if (/^\d+-/.test(meta.title || '')) score += fp.dash * 3
+    if (fp.times.length && meta.created_time) {
+      const near = Math.min(...fp.times.map((t) => Math.abs(t - meta.created_time)))
+      if (near < 86400 * 30) score += 15
+    }
+
+    candidates.push({
+      episodeId: id,
+      videoId: config.video_id,
+      title: meta.title || null,
+      owner: meta.owner || null,
+      createdTime: meta.created_time || null,
+      score,
+      embed: `https://www.dailymotion.com/embed/video/${config.video_id}`
+    })
+  }
+
+  candidates.sort((a, b) => b.score - a.score)
+
+  return {
+    slug,
+    episode: target,
+    scanned: { from: lower, to: upper },
+    fingerprint: { owners: fp.owners, dashFormat: fp.dash, sampled: fp.seen },
+    skippedIframe,
+    found: candidates.length,
+    best: candidates[0] || null,
+    candidates
   }
 }
 
@@ -253,7 +414,7 @@ async function comments(slug, episode, options = {}) {
   }
 }
 
-const commands = { search, detail, episodes, stream, comments }
+const commands = { search, detail, episodes, stream, resolve, comments }
 
 async function main([command, ...args]) {
   if (!Object.hasOwn(commands, command)) throw new Error(`pakai: ${Object.keys(commands).join(', ')}`)
