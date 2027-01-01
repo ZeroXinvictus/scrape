@@ -55,10 +55,10 @@ node downloader/youtube.js link dQw4w9WgXcQ
 - [`mail/lore.js`](https://github.com/ZeroXinvictus/scrape/blob/main/mail/lore.js) — lore.kernel.org (public-inbox), PoW Anubis diselesaikan in-process. `inboxes`, `inbox`, `search`, `raw`
 
 ### ai
+- [`ai/emochi.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/emochi.js) — emochi.com karakter roleplay AI. `trending`, `tag`, `search`, `detail`, `tags`
 - [`ai/tako.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/tako.js) — asisten AI TikTok. Butuh sesi `tiktok.js` + `z2captcha`. `ask`, `history`, `newConversation`, `login`
 - [`ai/unlimitedai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/unlimitedai.js) — unlimitedai.org, 8 model via AIPKit + Turnstile (`z2captcha`). `info`, `chat <model> <pesan>`
 - [`ai/characterai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/characterai.js) — Character.AI guest. Butuh `z2captcha`. `search`, `info`, `trending`, `categories`, `avatar`, `browse`, `chat`
-  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-abliratedai.png)
 
 ### dev
 - [`dev/codeku.js`](https://github.com/ZeroXinvictus/scrape/blob/main/dev/codeku.js) — CodeShare codeku.zarofficial.me. Simpan snippet ke `<slug>.<ext>` + `index.json`
@@ -81,7 +81,6 @@ node downloader/youtube.js link dQw4w9WgXcQ
 ### tools
 - [`tools/webtozip.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/webtozip.js) — unduh HTML/CSS/JS/aset web jadi zip + preview PNG. `zip <url> [depth]`
 - [`tools/sfl.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/sfl.js) — resolve shortlink safelinku (`sfl.gl`, `khaddavi.net`) ke URL tujuan. `resolve`, `detect`, `destination`
-  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/sfl.png)
 
 ## Contoh
 
@@ -109,6 +108,8 @@ node downloader/watermarkremover.js download "https://www.tiktok.com/@tiktok/vid
 node ai/tako.js ask "what is 2+2?"
 node ai/unlimitedai.js chat claude "Halo, siapa kamu?"
 node ai/characterai.js search anime 20
+node ai/emochi.js trending 1
+node ai/emochi.js search naruto 3
 
 # dev / search / game / check / mail
 node dev/googleplay.js info com.meitu.wink
