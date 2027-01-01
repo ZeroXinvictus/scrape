@@ -41,6 +41,14 @@ Kategori dibuat hanya kalau ada isinya.
   Series dialihkan ke `dramamu.lk21.de` (nontondrama).
   **Mode:** `home`, `search`, `category`, `country`, `year`, `list`, `detail` (detail mendukung `selftest`)
 
+- [`film/donghuanation.js`](https://github.com/ZeroXinvictus/scrape/blob/main/film/donghuanation.js) — donghuanation.com (donghua/animasi Tiongkok sub multi, tanpa auth).
+  Pencarian HTML `/search?q=<q>`, halaman >1 via `/search/page/<n>?q=<q>`.
+  Detail `/anime/<slug>`: judul, judul alternatif, sinopsis, poster, rating, jumlah/total episode, durasi, views, rank, tahun, audio, source, daftar season.
+  Episode `/anime/<slug>` → `data-ep` + href `/watch/<slug>-episode-<n>`.
+  Stream: `data-entity-id` dari halaman watch → `GET /api/player-config?episode_id=<id>` (provider dailymotion, `video_id`, `player_id`, `library_url`, embed).
+  Komentar: `GET /posts/<entity-id>/comments?limit=&cursor=` (id, user, avatar, isi, vote, jumlah balasan, waktu); balasan via `GET /comments/<id>/replies` dengan opsi `{"replies":true}`.
+  **Mode:** `search`, `detail`, `episodes`, `stream`, `comments`
+
 ### komik
 
 - [`komik/manhwadesu.js`](https://github.com/ZeroXinvictus/scrape/blob/main/komik/manhwadesu.js) — manhwadesu.email (komik/manhwa 18+, WordPress tema mdreader).
@@ -148,7 +156,7 @@ Kategori dibuat hanya kalau ada isinya.
   **Terakhir diuji:** 2026-12-29
 
 - [`ai/characterai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/characterai.js) — character.ai (Character.AI, tanpa auth, guest).
-  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-ablirated)
+  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-abliratedai.png)
   Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam) untuk sitemap; token guest di-mint lewat browser `z2captcha` yang ditahan di `beta.character.ai` (`POST /<deployment>/auth/lazy/` body `{"lazy_uuid":"<uuid4>"}`, divalidasi `/chat/user/`), token dipakai sebagai `Authorization: Token <token>`.
   Pencarian lewat REST beta `/search/v1/*`; info karakter lewat tRPC publik `character.info`/`character.infos`; trending `GET /search/v1/query/trending` (`trending_search_queries`); kategori `GET /chat/character/categories/` (`categories`); avatar CDN `https://characterai.io/i/200/static/avatars/<file>`; jelajah sitemap `https://character.ai` → `sitemaps/sitemap_N.xml` → `/character/<hash>/<slug>`.
   Chat lewat Centrifuge WebSocket `wss://neo.character.ai/websocket` (header `Authorization: Token` + cookie `char_token`, ping `{}` dibalas `{}`), command `create_chat` lalu `create_and_generate_turn`, balasan streaming di `turn.candidates[0].raw_content`.
@@ -260,6 +268,11 @@ node film/lk21official.js country usa 1
 node film/lk21official.js year 2026 1
 node film/lk21official.js list populer 1
 node film/lk21official.js detail death-has-no-master-2027 selftest
+node film/donghuanation.js search "against the gods"
+node film/donghuanation.js detail against-the-gods-season-2
+node film/donghuanation.js episodes against-the-gods-season-2
+node film/donghuanation.js stream against-the-gods-season-2 1
+node film/donghuanation.js comments perfect-world 288 '{"replies":true}'
 
 # komik
 node komik/manhwadesu.js home
