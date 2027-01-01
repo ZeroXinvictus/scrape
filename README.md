@@ -173,6 +173,12 @@ Kategori dibuat hanya kalau ada isinya.
   **Mode:** `zip <url> [depth]`
   **Terakhir diuji:** 2026-12-31
 
+- [`tools/sfl.js`](https://github.com/ZeroXinvictus/scrape/blob/main/tools/sfl.js) — resolve shortlink safelinku (`sfl.gl`, `khaddavi.net`) ke URL tujuan akhir.
+  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/sfl.png)
+  Hop ke host depan yang tidak diblokir kalau `sfl.gl` balas block page / challenge Cloudflare, lalu jalankan alur gateway: `redirect.php?ray_id=..&alias=..` → `/api/session` → `/api/verify` → target → `/api/session` → `/api/go` → ready URL (di-rewrite ke origin gateway) → baca destination dari `window.location.href`. XSRF token di-hash jadi `X-Token-Auth` (SHA-256 fingerprint dummy + base64), `Idempotency-Key` acak per request. Tanpa dependensi (fetch + `node:crypto`).
+  **Mode:** `resolve <url>`, `detect <url>`, `destination <url>`
+  **Terakhir diuji:** 2027-01-01
+
 ### proxy
 
 - [`proxy/webshare.js`](https://github.com/ZeroXinvictus/scrape/blob/main/proxy/webshare.js) — daftar + login Webshare pakai email dispose.lol (outlook, Turnstile z2captcha), klaim 10 proxy gratis, lalu pakai (tes via ipify) dan pisahkan `used` / `unused`.
@@ -322,6 +328,9 @@ node downloader/watermarkremover.js download "https://www.tiktok.com/@tiktok/vid
 
 # tools
 node tools/webtozip.js zip https://example.com 1
+node tools/sfl.js resolve https://sfl.gl/njKBnV
+node tools/sfl.js detect https://sfl.gl/njKBnV
+node tools/sfl.js destination https://sfl.gl/RKkSP
 
 # proxy
 node proxy/webshare.js loop 3 webshare-out
