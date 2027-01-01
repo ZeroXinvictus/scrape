@@ -18,7 +18,8 @@ node downloader/youtube.js link dQw4w9WgXcQ
 |---|---|---|
 | `film/` | Situs film (LK21, donghua) | 3 |
 | `komik/` | Baca komik/manhwa | 1 |
-| `downloader/` | Unduh media (YouTube, TikTok, Drive, IG, Wink) | 8 |
+| `downloader/` | Unduh media (YouTube, TikTok, Drive, IG, Wink, yt-dlp) | 9 |
+| `shop/` | Toko online (Shopee) | 1 |
 | `check/` | Cek layanan/penerima bantuan | 1 |
 | `mail/` | Arsip mailing list | 1 |
 | `ai/` | Asisten AI (Tako, Unlimited AI, Character.AI) | 3 |
@@ -47,6 +48,10 @@ node downloader/youtube.js link dQw4w9WgXcQ
 - [`downloader/wink.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/wink.js) — cloud Wink (HD, enhance, super-res, dll). `hd`, `enhance`, `feature`, `features`, `query`
 - [`downloader/beautyplus.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/beautyplus.js) — cloud BeautyPlus. `hd`, `enhance`, `feature`, `features`, `query`
 - [`downloader/watermarkremover.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/watermarkremover.js) — TikTok tanpa watermark via RapidAPI app. `info`, `download`
+- [`downloader/ytdlp.js`](https://github.com/ZeroXinvictus/scrape/blob/main/downloader/ytdlp.js) — ytdlp.online lewat SSE yt-dlp. `info`, `formats`, `download`
+
+### shop
+- [`shop/shopee.js`](https://github.com/ZeroXinvictus/scrape/blob/main/shop/shopee.js) — Shopee Indonesia (API v4). `categories`, `shops`, `shopCategories`, `mall`, `suggest`, `login`, `sendOtp`, `verifyOtp`
 
 ### check
 - [`check/bsu.js`](https://github.com/ZeroXinvictus/scrape/blob/main/check/bsu.js) — bsu.kemnaker.go.id (BSI 2026). Butuh proxy Indonesia + Turnstile (`z2captcha`). `info`, `cek <nik>`
@@ -103,6 +108,16 @@ node downloader/googledrive.js download 15YYtupM2Qd94c7NDVutBDVKzcwjeh9sa out:gd
 node downloader/wink.js feature /tmp/opencode/test.jpg super-res 2k
 node downloader/beautyplus.js feature /tmp/opencode/test.jpg old-photo-restore
 node downloader/watermarkremover.js download "https://www.tiktok.com/@tiktok/video/7106594312292453675" out:wm-out
+node downloader/ytdlp.js info "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+node downloader/ytdlp.js formats "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+node downloader/ytdlp.js download "https://www.youtube.com/watch?v=dQw4w9WgXcQ" bestaudio ./unduhan
+
+# shop
+node shop/shopee.js categories
+node shop/shopee.js suggest "iphone"
+node shop/shopee.js login <id> <pass>
+node shop/shopee.js sendOtp 6281234567890 login whatsapp
+node shop/shopee.js verifyOtp 6281234567890 123456 login <seed>
 
 # ai
 node ai/tako.js ask "what is 2+2?"
