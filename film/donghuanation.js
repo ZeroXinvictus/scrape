@@ -149,6 +149,8 @@ async function episodes(slug) {
   if (!slug) throw new Error('slug wajib diisi')
   const html = await (await request(`/anime/${encodeURIComponent(slug)}`)).text()
 
+  const declared = Number(textOf((html.match(/sd-meta__eps"><strong>([^<]*)<\/strong>/) || [])[1])) || null
+
   const list = []
   for (const block of html.split('<a class="ep-card').slice(1)) {
     const head = block.slice(0, block.indexOf('>'))
@@ -165,7 +167,13 @@ async function episodes(slug) {
   }
 
   if (!list.length) throw new Error('episode tidak ditemukan')
-  return { slug, total: list.length, episodes: list }
+  return {
+    slug,
+    count: list.length,
+    declared,
+    complete: declared ? list.length >= declared : null,
+    episodes: list
+  }
 }
 
 async function watchPage(slug, episode) {
