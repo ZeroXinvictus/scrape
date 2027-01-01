@@ -148,7 +148,7 @@ Kategori dibuat hanya kalau ada isinya.
   **Terakhir diuji:** 2026-12-29
 
 - [`ai/characterai.js`](https://github.com/ZeroXinvictus/scrape/blob/main/ai/characterai.js) — character.ai (Character.AI, tanpa auth, guest).
-  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-ablirated.png)
+  [Pratinjau card](https://github.com/ZeroXinvictus/scrape/blob/main/dkey/deepseek-v4.1-flash-1214-abliratedai.js)
   Gate: Cloudflare UAM (`cf_clearance` via `z2captcha` solve.uam) untuk sitemap; token guest di-mint lewat browser `z2captcha` yang ditahan di `beta.character.ai` (`POST /<deployment>/auth/lazy/` body `{"lazy_uuid":"<uuid4>"}`, divalidasi `/chat/user/`), token dipakai sebagai `Authorization: Token <token>`.
   Pencarian lewat REST beta `/search/v1/*`; info karakter lewat tRPC publik `character.info`/`character.infos`; trending `GET /search/v1/query/trending` (`trending_search_queries`); kategori `GET /chat/character/categories/` (`categories`); avatar CDN `https://characterai.io/i/200/static/avatars/<file>`; jelajah sitemap `https://character.ai` → `sitemaps/sitemap_N.xml` → `/character/<hash>/<slug>`.
   Chat lewat Centrifuge WebSocket `wss://neo.character.ai/websocket` (header `Authorization: Token` + cookie `char_token`, ping `{}` dibalas `{}`), command `create_chat` lalu `create_and_generate_turn`, balasan streaming di `turn.candidates[0].raw_content`.
